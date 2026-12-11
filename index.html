@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <script>
 (function(){
-  var V = "cc9c99e2a1a5";
+  var V = "5a3cdc7b06b8";
   function check(){
     fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
       var m = t.match(/var V = "([0-9a-f]{12})"/);
@@ -217,6 +217,7 @@ button.hl.top{min-height:52px}
  .item .x{grid-column:span 1}
 }
 button.gear{flex:none;width:40px;height:40px;padding:0;font-size:20px;line-height:1}
+button.secok{display:block;width:100%;max-width:260px;margin:14px 0 0 auto;min-height:48px;font-size:16px;font-weight:700}
 .item .act{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-top:4px}
 .item .msv{font-size:12px;padding:7px 12px;min-height:44px}
 .item .ok{flex:1;min-width:130px;max-width:260px;margin-left:auto;min-height:48px;font-size:16px;font-weight:700}
@@ -585,7 +586,7 @@ const itemForm = it => `
       <div class="amt">¥${yen(amount(it))}</div>
       <button class="x" data-a="rm" aria-label="行を削除">✕</button>
       <input class="memo" data-f="m" value="${esc(it.m)}" placeholder="備考">
-      <div class="act"><button type="button" class="msv" data-a="mfrom">☆ この内容をマスターに登録</button><button type="button" class="p ok" data-a="rowok">✓ 決定</button></div>
+      <div class="act"><button type="button" class="msv" data-a="mfrom">☆ この内容をマスターに登録</button><button type="button" class="p ok" data-a="rowok">✓ 決定（次の行へ）</button></div>
     </div>`;
 function sectionHtml(cat){
   const open = openCats.has(cat.name);
@@ -599,6 +600,7 @@ function sectionHtml(cat){
       ${cat.items.map(it => `<div class="tr${it.id===openItem ? " on" : ""}" data-a="row" data-row="${esc(it.id)}">${cells(it)}</div>${it.id===openItem ? itemForm(it) : ""}`).join("")}
       <div class="sf"><button class="p mm" data-a="mmulti" data-cat="${cat.name}">✓ マスターから選ぶ</button><button class="p" data-a="newrow" data-cat="${cat.name}">＋ 行を記入</button><button data-a="add" data-cat="${cat.name}">一覧から追加</button></div>
       ${kindOf(cur)==="est" ? `<label>工事の説明（見積書の2ページ目に表示）<input data-note="${cat.name}" value="${esc(cat.note)}"></label>` : ""}
+      <button type="button" class="p secok" data-a="secok" data-cat="${cat.name}">✓ 確定</button>
     </div>` : ""}
   </section>`;
 }
@@ -637,18 +639,33 @@ function setTrade(cat){
   scrollBy(0,-70);
 }
 function redraw(){ const y = scrollY; render(); scrollTo(0,y); }
-/* 決定: 入力欄を閉じる（何も書いていない行は消す） */
+/* 決定: 次の行へ進む。最後の行なら新しい行を出す（何も書いていない行は消して閉じる） */
 function closeRow(){
   const id = openItem;
   if(!id) return;
   const it = cur.items.find(x => x.id===id);
-  const blank = !it || isBlank(it);
-  if(it && blank){ cur.items = cur.items.filter(x => x.id!==id); touch(); }
+  const row = document.querySelector(`[data-row="${id}"]`);
+  const rows = row ? [...row.parentElement.querySelectorAll("[data-row]")].map(e => e.dataset.row) : [];
+  const next = rows[rows.indexOf(id)+1];
   document.activeElement?.blur();
-  openItem = null; flush(); redraw();
-  const el = document.querySelector(`[data-row="${id}"]`);
-  if(el && el.getBoundingClientRect().top < 70) { el.scrollIntoView({block:"start"}); scrollBy(0,-90); }
-  if(!blank) toast("決定しました");
+  openItem = null;
+  if(!it || isBlank(it)){ cur.items = cur.items.filter(x => x.id!==id); touch(); }
+  else if(next) openItem = next;
+  else newRow(it.c);
+  flush(); redraw();
+  const el = openItem && document.querySelector(`[data-row="${openItem}"]`);
+  if(el){ el.scrollIntoView({block:"start"}); scrollBy(0,-90); }
+}
+/* 確定: その工事の枠を閉じる */
+function closeSec(name){
+  document.activeElement?.blur();
+  openItem = null; openCats.delete(name);
+  const n = cur.items.length;
+  cur.items = cur.items.filter(x => x.c!==name || !isBlank(x));
+  if(cur.items.length !== n) touch();
+  flush(); redraw();
+  const h = document.querySelector(`.sh[data-cat="${name}"]`);
+  if(h && h.getBoundingClientRect().top < 70){ h.scrollIntoView({block:"start"}); scrollBy(0,-80); }
 }
 document.addEventListener("keydown", e => {
   if(e.key!=="Enter" || e.isComposing || e.keyCode===229) return;
@@ -1149,6 +1166,7 @@ document.addEventListener("click", async ev => {
   else if(a==="row"){ openItem = openItem===b.dataset.row ? null : b.dataset.row; redraw(); }
   else if(a==="newrow"){ newRow(b.dataset.cat); redraw(); }
   else if(a==="rowok") closeRow();
+  else if(a==="secok") closeSec(b.dataset.cat);
   else if(a==="trade") openTrade(b.dataset.cat);
   else if(a==="settrade") setTrade(b.dataset.cat);
   else if(a==="import") openImport(b.dataset.cat);
