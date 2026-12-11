@@ -1,0 +1,15 @@
+{
+ "name": "帳票管理",
+ "short_name": "帳票管理",
+ "start_url": "./",
+ "display": "standalone",
+ "background_color": "#0d1b2e",
+ "theme_color": "#0d1b2e",
+ "icons": [
+  {
+   "src": "icon.png",
+   "sizes": "1024x1024",
+   "type": "image/png"
+  }
+ ]
+}
