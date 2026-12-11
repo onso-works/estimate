@@ -10,6 +10,22 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0d1b2e">
 <meta name="robots" content="noindex">
+<script>
+(function(){
+  var V = "cc9c99e2a1a5";
+  function check(){
+    fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
+      var m = t.match(/var V = "([0-9a-f]{12})"/);
+      if(m && m[1] !== V && sessionStorage.getItem("onso-upd") !== m[1]){
+        sessionStorage.setItem("onso-upd", m[1]);
+        location.replace(location.pathname + "?v=" + m[1]);
+      }
+    }).catch(function(){});
+  }
+  check();
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden) check(); });
+})();
+</script>
 <meta name="claude:search" content="内装工事の御見積書を作るアプリ。単価一覧から項目を選んで数量を入れると金額が自動計算され、表紙と内訳明細書をPDFとExcelで保存できる。白い背景に紺色の業務向け画面。">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
