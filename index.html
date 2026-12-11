@@ -201,7 +201,9 @@ button.hl.top{min-height:52px}
  .item .x{grid-column:span 1}
 }
 button.gear{flex:none;width:40px;height:40px;padding:0;font-size:20px;line-height:1}
-.item .msv{grid-column:1/-1;justify-self:end;font-size:12px;padding:7px 12px}
+.item .act{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-top:4px}
+.item .msv{font-size:12px;padding:7px 12px;min-height:44px}
+.item .ok{flex:1;min-width:130px;max-width:260px;margin-left:auto;min-height:48px;font-size:16px;font-weight:700}
 #main .orow .pick{display:flex;justify-content:space-between;align-items:center;gap:8px}
 button.mv{flex:none;width:44px;height:44px;padding:0;font-size:14px;color:var(--acc)}
 button.mv:disabled{opacity:.25}
@@ -567,7 +569,7 @@ const itemForm = it => `
       <div class="amt">¥${yen(amount(it))}</div>
       <button class="x" data-a="rm" aria-label="行を削除">✕</button>
       <input class="memo" data-f="m" value="${esc(it.m)}" placeholder="備考">
-      <button type="button" class="msv" data-a="mfrom">☆ この内容をマスターに登録</button>
+      <div class="act"><button type="button" class="msv" data-a="mfrom">☆ この内容をマスターに登録</button><button type="button" class="p ok" data-a="rowok">✓ 決定</button></div>
     </div>`;
 function sectionHtml(cat){
   const open = openCats.has(cat.name);
@@ -619,6 +621,23 @@ function setTrade(cat){
   scrollBy(0,-70);
 }
 function redraw(){ const y = scrollY; render(); scrollTo(0,y); }
+/* 決定: 入力欄を閉じる（何も書いていない行は消す） */
+function closeRow(){
+  const id = openItem;
+  if(!id) return;
+  const it = cur.items.find(x => x.id===id);
+  const blank = !it || isBlank(it);
+  if(it && blank){ cur.items = cur.items.filter(x => x.id!==id); touch(); }
+  document.activeElement?.blur();
+  openItem = null; flush(); redraw();
+  const el = document.querySelector(`[data-row="${id}"]`);
+  if(el && el.getBoundingClientRect().top < 70) { el.scrollIntoView({block:"start"}); scrollBy(0,-90); }
+  if(!blank) toast("決定しました");
+}
+document.addEventListener("keydown", e => {
+  if(e.key!=="Enter" || e.isComposing || e.keyCode===229) return;
+  if(e.target.matches?.(".item input[data-f]")){ e.preventDefault(); closeRow(); }
+});
 function dropBlank(){
   const n = cur.items.length;
   cur.items = cur.items.filter(it => !isBlank(it));
@@ -1113,6 +1132,7 @@ document.addEventListener("click", async ev => {
   else if(a==="sec"){ const n = b.dataset.cat; openCats.has(n) ? openCats.delete(n) : openCats.add(n); redraw(); }
   else if(a==="row"){ openItem = openItem===b.dataset.row ? null : b.dataset.row; redraw(); }
   else if(a==="newrow"){ newRow(b.dataset.cat); redraw(); }
+  else if(a==="rowok") closeRow();
   else if(a==="trade") openTrade(b.dataset.cat);
   else if(a==="settrade") setTrade(b.dataset.cat);
   else if(a==="import") openImport(b.dataset.cat);
