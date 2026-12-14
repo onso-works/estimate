@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <script>
 (function(){
-  var V = "3ffa207ab098";
+  var V = "6684324d1611";
   function check(){
     fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
       var m = t.match(/var V = "([0-9a-f]{12})"/);
@@ -623,7 +623,7 @@ function renderEdit(){
   const c = calc(cur);
   $("#main").innerHTML = `
   ${headCard()}
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="p" data-a="add">＋ 項目を追加</button></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="p" data-a="add">＋ 項目を追加</button>${isOrder(kindOf(cur)) ? `<button class="p" data-a="vpick" data-cat="*">¥ 単価表から選ぶ（${stdOf(cur.client).length + vpOf(cur.client).length}件）</button>` : ""}</div>
   ${kindOf(cur)==="po" ? `<p class="muted" style="margin:8px 2px 0">単価は、業者に支払う金額を入れてください。</p>` : kindOf(cur)==="mat" ? `<p class="muted" style="margin:8px 2px 0">名称に品名、規格に品番・色を入れてください。単価は材料屋の見積単価です（空欄でも発注書は出せます）。</p>` : ""}
   ${c.cats.map(sectionHtml).join("")}
   ${nextSlotHtml(c)}
@@ -634,7 +634,7 @@ function renderEdit(){
     </div>
     <div id="sums" style="margin-top:10px"></div>
   </div>`;
-  $("#foot").innerHTML = `<div class="bar"><div class="total"><span class="muted">${{est:"御見積金額（税抜）",inv:"請求金額（税込）",po:"発注金額（税込）"}[kindOf(cur)]}</span><br><b id="ft"></b></div><button class="p" data-a="preview">${KINDS[kindOf(cur)].doc}を確認</button></div>`;
+  $("#foot").innerHTML = `<div class="bar"><div class="total"><span class="muted">${{est:"御見積金額（税抜）",inv:"請求金額（税込）",po:"発注金額（税込）",mat:"発注金額（税込）"}[kindOf(cur)] || "合計（税込）"}</span><br><b id="ft"></b></div><button class="p" data-a="preview">${KINDS[kindOf(cur)].doc}を確認</button></div>`;
   updateSums();
 }
 /* ---- 工事ごとの表 ---- */
@@ -1595,7 +1595,7 @@ function putChecks(){
   if(!add.length) return;
   cur.items = cur.items.filter(i => !(i.c===c && isBlank(i)));
   add.forEach(m => cur.items.push({id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), c, n:m.n, k:m.k, u:m.u, q:m.u==="式"?"1":"", p:isOrder(kindOf(cur))?"":m.p, m:""}));
-  openCats.add(c); openItem = null; touch(); $("#modal").classList.remove("on"); redraw();
+  openItem = null; touch(); $("#modal").classList.remove("on"); redraw();
   toast(`${add.length}件を入れました${add.some(m => m.u!=="式") ? "。行を押して数量を入れてください" : ""}`);
 }
 function drawMaster(word){
@@ -1688,12 +1688,23 @@ function drawVP(){
       : group(m => `<button class="vprow" data-a="vpedit" data-id="${esc(m.id)}"><span class="cn">${esc(m.n)}${m.k ? `<br><span class="tag">${esc(m.k)}</span>` : ""}<span class="vpsub">${esc(vpMeta(m))}</span></span>${vpPrice(m)}</button>`) || empty;
   }
 }
+/* 単価表から入れるとき、工事を選んでいなければ品物から工事を決める */
+function guessCat(m){
+  const t = (makerOf(m)||"") + " " + (m.n||"");
+  const c = /クロス/.test(t) ? "表装工事"
+    : /巾木|フロア|リューム|タイル|CF-|ＣＦ|CM|エスリューム/.test(t) && !/エコユニット|ユニットフロアー/.test(t) ? "仕上げ床工事"
+    : /キタイ|エコユニット|スロープ|上がり框/.test(t) ? "床工事"
+    : /アイカ|セラール|セレント|タフウォール|メラタック|ジョイナー|ステンド|アデック|アスラックス|BEoNA|ルナライト/.test(t) ? "化粧板工事"
+    : /遮音|吉野|八潮|桐井|ニチアス|エーアンドエー|パラマウント|旭|大建|ケイモト|ボード|スタッド|ランナー|ビス|ハイラック|エコラックス|ケイカル|グラス|ウール|ハウスロン|パラダイス|ソーラトン|ダイロートン|ジプトーン|ボルト|ハンガー|クリップ|ジョイント|バー|チャンネル/.test(t) ? "LGS・PB工事"
+    : "その他工事";
+  return CATS.includes(c) ? c : CATS[CATS.length-1];
+}
 function putVP(){
   const ids = new Set([...document.querySelectorAll(".ck input:checked")].map(e => e.value));
-  const add = vpArr().filter(m => ids.has(m.id)), c = vpv.cat;
+  const add = vpArr().filter(m => ids.has(m.id)), c0 = vpv.cat==="*" ? null : vpv.cat;
   if(!add.length) return;
-  cur.items = cur.items.filter(i => !(i.c===c && isBlank(i)));
-  add.forEach(m => { const mm = isM(m), k = [makerOf(m)==="その他" ? "" : makerOf(m), m.k, mm ? "L=" + Math.round(lenOf(m) * 1000) : ""].filter(Boolean).join(" ").replace(/^(\S+) \1/, "$1");
+  if(c0) cur.items = cur.items.filter(i => !(i.c===c0 && isBlank(i)));
+  add.forEach(m => { const c = c0 || guessCat(m); openCats.add(c); const mm = isM(m), k = [makerOf(m)==="その他" ? "" : makerOf(m), m.k, mm ? "L=" + Math.round(lenOf(m) * 1000) : ""].filter(Boolean).join(" ").replace(/^(\S+) \1/, "$1");
     cur.items.push({id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), c, n:m.n, k, u:mm ? "本" : (m.u||"式"), q:m.u==="式"?"1":"", p:mm ? (m.p ? String(perPiece(m)) : "") : (m.p ? String(m.p) : ""), m:""}); });
   openCats.add(c); openItem = null; touch(); $("#modal").classList.remove("on"); redraw();
   toast(`${add.length}件を入れました${add.some(m => m.u!=="式") ? "。行を押して数量を入れてください" : ""}`);
