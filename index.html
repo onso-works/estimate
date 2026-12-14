@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <script>
 (function(){
-  var V = "3c0cc46b3330";
+  var V = "3ffa207ab098";
   function check(){
     fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
       var m = t.match(/var V = "([0-9a-f]{12})"/);
@@ -1631,7 +1631,7 @@ const makerOf = m => m.mk || (MAKERS.find(([, r]) => r.test((m.k||"")+" "+(m.n||
    過去の見積(items): Dropboxの見積から取り込んだ単価 */
 let vpv = null; /* {name, cat:選んで入れる工事 or null, word, mk, tab:"std"|"past"} */
 const VP_LENS = [2.5, 2.7, 3, 3.3, 3.6, 4, 4.5, 5];
-const isM = m => (m.u||"").trim()==="m";
+const isM = m => (m.u||"").trim()==="m" && /スタッド|補強材|ブレース|WLG|SQ-|ZAM/.test(m.n||"");
 const lenOf = m => m.len || 2.5;
 const perPiece = m => m.p ? Math.round(m.p * lenOf(m)) : 0;
 const lenChips = m => `<div class="vplen">${VP_LENS.map(L => `<button data-a="vplen" data-id="${esc(m.id)}" data-len="${L}" class="${lenOf(m)===L ? "on" : ""}">${L.toFixed(1)}m</button>`).join("")}</div>`;
@@ -1640,7 +1640,7 @@ const rateOf = name => (vprices[norm(name)] || {}).rate || 0;
 const stdPrice = (m, name) => m.p || (m.l && rateOf(name) ? Math.round(m.l * rateOf(name) / 100) : 0);
 const vpArr = () => vpv.tab==="std" ? stdOf(vpv.name).map(m => ({...m, p:stdPrice(m, vpv.name), calc:!m.p && !!m.l && rateOf(vpv.name) > 0})) : vpOf(vpv.name);
 const vpMeta = m => vpv && vpv.tab==="std"
-  ? [m.l ? `上代¥${yen(m.l)}${m.calc ? `×${rateOf(vpv.name)}%` : m.p ? "" : "（掛け率が未設定）"}` : ""].filter(Boolean).join("　")
+  ? [m.l ? `上代¥${yen(m.l)}${m.calc ? `×${rateOf(vpv.name)}%` : m.p ? "" : "（掛け率が未設定）"}` : "", m.src || ""].filter(Boolean).join("　")
   : [m.d ? m.d.replace(/-/g, ".") : "", m.site, m.cnt > 1 ? `${m.cnt}回${m.lo !== m.hi ? `（¥${yen(m.lo)}〜¥${yen(m.hi)}）` : ""}` : "", m.own ? "手入力" : ""].filter(Boolean).join("　");
 const vpPrice = m => `<span class="vpp">${m.p ? "¥"+yen(m.p) : "単価なし"}<small>/${esc(m.u || "式")}${m.l && !(vpv && vpv.tab==="std") ? `　上代¥${yen(m.l)}` : ""}</small></span>`;
 function openVP(name, cat, tab){
