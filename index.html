@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <script>
 (function(){
-  var V = "71a5e14aba36";
+  var V = "0ad747014b87";
   function check(){
     fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
       var m = t.match(/var V = "([0-9a-f]{12})"/);
@@ -462,7 +462,7 @@ const KINDS = {
   est:{tab:"見積", doc:"見積書", file:"御見積書", list:"見積一覧", who:"元請", date:"見積日"},
   po:{tab:"発注書", doc:"発注書", file:"発注書", list:"発注書一覧", who:"業者", date:"発注日"},
   inv:{tab:"請求書", doc:"請求書", file:"御請求書", list:"請求書一覧", who:"元請", date:"請求日"},
-  mat:{tab:"材料発注", doc:"材料発注書", file:"材料発注書", list:"材料発注書一覧", who:"材料屋", date:"発注日"},
+  mat:{tab:"材料発注", doc:"材料発注書", file:"材料発注書", list:"材料発注書一覧", who:"仕入先", date:"発注日"},
   cost:{tab:"原価", doc:"原価", file:"原価", list:"現場一覧", who:"現場", date:""}
 };
 /* 発注書と材料発注書は、同じ形の「発注」 */
@@ -594,7 +594,7 @@ const HEADS = {
   est:HEAD,
   inv:[["client","宛名","株式会社〇〇"],["title","工事件名","〇〇ビル3階 原状回復工事"],["date","請求日",""],["orderNo","注文No.","なければ空欄"]],
   po:[["client","発注先","会社名"],["title","工事件名","〇〇ビル3階 原状回復工事"],["place","工事場所",""],["date","発注日",""],["period","工期・納期",""],["payment","支払条件",""],["orderNo","発注No.","なければ空欄"],["site","原価の現場",""]],
-  mat:[["client","発注先（材料屋）","会社名"],["title","工事件名","〇〇ビル3階 原状回復工事"],["place","納品場所",""],["date","発注日",""],["period","納品希望日",""],["payment","支払条件",""],["orderNo","発注No.","なければ空欄"],["site","原価の現場",""]]
+  mat:[["client","発注先","会社名"],["title","工事件名","〇〇ビル3階 原状回復工事"],["place","納品場所",""],["contact","現場連絡先","例：現場担当 〇〇　090-0000-0000"],["date","発注日",""],["period","納品希望日","例：2026年12月18日（金）午前"],["payment","支払条件",""],["orderNo","発注No.","なければ空欄"],["staff","担当","例：川原　090-0000-0000"],["note","備考","発注書の下の備考欄に出ます"],["site","原価の現場",""]]
 };
 const heads = () => HEADS[kindOf(cur)];
 const WORDS = {
@@ -631,8 +631,8 @@ function renderEdit(){
   const c = calc(cur);
   $("#main").innerHTML = `
   ${headCard()}
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="p" data-a="add"${kindOf(cur)==="mat" ? ` data-cat="${MAT_CAT}"` : ""}>＋ 項目を追加</button>${isOrder(kindOf(cur)) ? `<button class="p" data-a="vpick" data-cat="${kindOf(cur)==="mat" ? MAT_CAT : "*"}">¥ 単価表から選ぶ（${stdOf(cur.client).length + vpOf(cur.client).length}件）</button>` : ""}</div>
-  ${kindOf(cur)==="po" ? `<p class="muted" style="margin:8px 2px 0">単価は、業者に支払う金額を入れてください。</p>` : kindOf(cur)==="mat" ? `<p class="muted" style="margin:8px 2px 0">名称に品名、規格に品番・色を入れてください。単価は材料屋の見積単価です（空欄でも発注書は出せます）。</p>` : ""}
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="p" data-a="add"${kindOf(cur)==="mat" ? ` data-cat="${MAT_CAT}"` : ""}>＋ 項目を追加</button>${isOrder(kindOf(cur)) ? `<button class="p" data-a="vpick" data-cat="${kindOf(cur)==="mat" ? MAT_CAT : "*"}">¥ 単価表から選択（${stdOf(cur.client).length + vpOf(cur.client).length}件）</button>` : ""}</div>
+  ${kindOf(cur)==="po" ? `<p class="muted" style="margin:8px 2px 0">単価は、業者への支払金額を入力してください。</p>` : kindOf(cur)==="mat" ? `<p class="muted" style="margin:8px 2px 0">名称に品名、規格に品番・色を入力してください。単価は仕入先の見積単価です（未入力でも発注書を作成できます）。</p>` : ""}
   ${c.cats.map(sectionHtml).join("")}
   ${nextSlotHtml(c)}
   <div class="card" style="margin-top:18px">
@@ -673,8 +673,8 @@ function sectionHtml(cat){
     ${open ? `<div class="sb">
       <div class="tr th"><span>名称</span><span>数量</span><span>単価</span><span>金額</span><span></span></div>
       ${cat.items.map(it => `<div class="tr${it.id===openItem ? " on" : ""}" data-a="row" data-row="${esc(it.id)}">${cells(it)}</div>${it.id===openItem ? itemForm(it) : ""}`).join("")}
-      ${isOrder(kindOf(cur)) && !mat ? `<button class="p vpb" data-a="vpick" data-cat="${cat.name}">¥ ${esc(cur.client || "発注先")}の単価表から選ぶ（${stdOf(cur.client).length + vpOf(cur.client).length}件）</button>` : ""}
-      <div class="sf">${mat ? "" : `<button class="p mm" data-a="mmulti" data-cat="${cat.name}">✓ マスターから選ぶ</button>`}<button class="p" data-a="newrow" data-cat="${cat.name}">＋ 行を記入</button><button data-a="add" data-cat="${cat.name}">一覧から追加</button></div>
+      ${isOrder(kindOf(cur)) && !mat ? `<button class="p vpb" data-a="vpick" data-cat="${cat.name}">¥ ${esc(cur.client || "発注先")}の単価表から選択（${stdOf(cur.client).length + vpOf(cur.client).length}件）</button>` : ""}
+      <div class="sf">${mat ? "" : `<button class="p mm" data-a="mmulti" data-cat="${cat.name}">✓ マスターから選ぶ</button>`}<button class="p" data-a="newrow" data-cat="${cat.name}">＋ 行を追加</button><button data-a="add" data-cat="${cat.name}">一覧から追加</button></div>
       ${kindOf(cur)==="est" ? `<label>工事の説明（見積書の2ページ目に表示）<input data-note="${cat.name}" value="${esc(cat.note)}"></label>` : ""}
       ${mat ? "" : `<button type="button" class="p secok" data-a="secok" data-cat="${cat.name}">✓ 確定</button>`}
     </div>` : ""}
@@ -806,7 +806,7 @@ function drawPicks(){
   const set = q ? [] : setOf(pickCat);
   const head = t => `<div class="tag" style="padding:12px 0 2px;font-weight:700">${t}</div>`;
   const rows = PRICES.map((p,i)=>({...p,i,c:priceCat(p)})).filter(p => q ? (p.n+p.k+p.t).toLowerCase().includes(q) : p.c===pickCat);
-  $("#picks").innerHTML = (set.length ? `<div style="padding-top:12px"><button class="p" data-a="set" style="width:100%;white-space:normal">いつもの${set.length}項目をまとめて入れる</button><div class="tag" style="padding-top:4px">${set.map(i=>esc(HISTORY[i].n)).join("、")}</div></div>` : "")
+  $("#picks").innerHTML = (set.length ? `<div style="padding-top:12px"><button class="p" data-a="set" style="width:100%;white-space:normal">標準の${set.length}項目を一括追加</button><div class="tag" style="padding-top:4px">${set.map(i=>esc(HISTORY[i].n)).join("、")}</div></div>` : "")
     + (past.length ? head("過去の見積でよく使う項目") + past.map(h=>`<div class="pick" data-a="past" data-n="${h.i}">
       <span>${esc(h.n)}<br><span class="tag">${esc(h.k)}${h.k?"　":""}${h.count}件で使用${q?"　"+esc(h.c):""}</span></span>
       <span class="pr">${h.p===""?"":"¥"+yen(h.p)+" / "}${esc(h.u)}</span></div>`).join("") : "")
@@ -973,6 +973,7 @@ function billTable(g, y0, count, rows, total){
   if(total!=null){ const cy=y0+hh+body+rh/2; cell(0,cy,"【合　計】",{bold:true}); cell(5,cy,yen(total),{...n,size:19,bold:true}); }
 }
 function billPages(e){
+  if(kindOf(e)==="mat") return matPages(e);
   const po = isOrder(kindOf(e)), mat = kindOf(e)==="mat", {c, rows} = billRows(e), FIRST = 12, NEXT = 20, out = [];
   const {cv,g} = newPage();
   if(e.orderNo) text(g,(po?"発注No. ":"注文No. ")+e.orderNo,40,48,{size:13,font:GOTH});
@@ -1013,7 +1014,180 @@ function billPages(e){
   }
   return out;
 }
+/* ---- 材料発注書（発注書の雛形。A4縦） ---- */
+const PW = 794, PH = 1123, NAVY = "#1f3359", RULE = "#8b9ab3", HEAD_BG = "#dfe6f2";
+const STAFF_LS = "onso-staff";
+function newPortrait(){
+  const cv = document.createElement("canvas"); cv.width = PW*SC; cv.height = PH*SC;
+  const g = cv.getContext("2d"); g.scale(SC,SC); g.fillStyle="#fff"; g.fillRect(0,0,PW,PH);
+  g.fillStyle="#222"; g.strokeStyle="#222"; g.textBaseline="middle"; return {cv,g};
+}
+function drawLogo(g,x,y,h){
+  const k = h/80; g.save(); g.translate(x,y); g.scale(k,k);
+  g.fillStyle="#4fd1b5"; g.fill(new Path2D("M12 61C0 42 6 9 31 6c8-1 15 2 19 8C40 33 27 49 12 61Z"));
+  g.fillStyle="#2f86d6"; g.fill(new Path2D("M48 19c12 19 6 52-19 55-8 1-15-2-19-8 10-19 23-35 38-47Z"));
+  g.restore();
+}
+const MCOLS = [["No",30,"center"],["品　名",180,"left"],["規格・寸法",142,"left"],["数量",48,"right"],["単位",36,"center"],["単価",60,"right"],["金額",70,"right"],["備考",98,"left"]];
+function matTable(g, y0, rows, count, startNo){
+  const x0 = 64, hh = 26, rh = 29, tw = MCOLS.reduce((a,c)=>a+c[1],0), bottom = y0+hh+count*rh;
+  g.fillStyle = HEAD_BG; g.fillRect(x0,y0,tw,hh);
+  g.strokeStyle = RULE;
+  for(let r=1;r<=count;r++) line(g,x0,y0+hh+r*rh,x0+tw,y0+hh+r*rh,.6);
+  let x = x0;
+  MCOLS.forEach(([t,w],i) => { if(i) line(g,x,y0,x,bottom,.6); g.fillStyle = NAVY; text(g,t,x+w/2,y0+hh/2,{size:11,bold:true,align:"center",font:GOTH}); x += w; });
+  g.strokeStyle = NAVY; g.lineWidth = 1; g.strokeRect(x0,y0,tw,bottom-y0); line(g,x0,bottom,x0+tw,bottom,1.4);
+  g.fillStyle = "#222";
+  const cell = (ci,cy,v,o={}) => {
+    if(v===""||v==null) return;
+    let cx = x0; for(let i=0;i<ci;i++) cx += MCOLS[i][1];
+    const w = MCOLS[ci][1], al = o.align || MCOLS[ci][2];
+    text(g,v, al==="right" ? cx+w-6 : al==="center" ? cx+w/2 : cx+7, cy, {size:12,font:GOTH,max:w-12,...o,align:al});
+  };
+  for(let r=0;r<count;r++){
+    const cy = y0+hh+r*rh+rh/2, it = rows[r];
+    cell(0,cy,String(startNo+r),{size:11,font:NUM,align:"center"});
+    if(!it) continue;
+    const q = it.q===""||it.q==null ? "" : String(it.q), p = it.p===""||it.p==null ? "" : yen(num(it.p));
+    cell(1,cy,it.n); cell(2,cy,it.k,{size:11}); cell(3,cy,q,{font:NUM}); cell(4,cy,it.u,{size:11});
+    cell(5,cy,p,{font:NUM}); cell(6,cy,p && q ? yen(amount(it)) : "",{font:NUM}); cell(7,cy,it.m,{size:10.5});
+  }
+  return {x0, tw, bottom};
+}
+function matPages(e){
+  const c = calc(e), items = e.items.filter(it => !isBlank(it)), FIRST = 15, NEXT = 28, out = [];
+  if(e.staff) try { localStorage.setItem(STAFF_LS, e.staff); } catch {}
+  const staff = e.staff || "";
+  const totals = (g, t) => {
+    /* 小計・消費税・合計は単位〜金額の列の下 */
+    const xa = t.x0 + MCOLS.slice(0,4).reduce((a,c)=>a+c[1],0), xb = xa + MCOLS[4][1] + MCOLS[5][1] + MCOLS[6][1];
+    [["小計",c.total],["消費税（10%）",c.tax],["合計",c.total+c.tax]].forEach(([k,v],i) => {
+      const y = t.bottom + 14 + i*22, last = i===2;
+      g.fillStyle = last ? NAVY : "#333"; text(g,k,xa+4,y,{size:11,bold:last,font:GOTH});
+      g.fillStyle = "#222"; text(g,yen(v),xb-6,y,{size:last?13:12,bold:last,font:NUM,align:"right"});
+      g.strokeStyle = last ? NAVY : RULE; line(g,xa,y+11,xb,y+11,last?1.6:.6);
+    });
+    return t.bottom + 14 + 2*22 + 11;
+  };
+  /* 1ページ目 */
+  const {cv,g} = newPortrait();
+  g.fillStyle = NAVY; text(g,"発　注　書",64,66,{size:26,bold:true,font:GOTH});
+  g.fillStyle = "#444"; text(g,"発注日",574,68,{size:10.5,font:GOTH,align:"right"});
+  text(g,e.date ? jdate(e.date) : "　　年　　月　　日",730,68,{size:11.5,font:GOTH,align:"right"});
+  g.strokeStyle = NAVY; line(g,64,90,730,90,2);
+  g.fillStyle="#444"; text(g,"発注No.　"+(e.orderNo||""),730,104,{size:10.5,font:GOTH,align:"right"});
+  /* 宛先 */
+  const to = String(e.client||"").replace(/\s*(御中|様|殿)$/,"");
+  g.fillStyle = "#222"; text(g,to,68,128,{size:17,font:GOTH,max:290}); text(g,"御中",400,129,{size:13,font:GOTH,align:"right"});
+  g.strokeStyle = "#222"; line(g,64,143,403,143,1);
+  g.fillStyle = "#444"; text(g,"下記のとおり発注いたします。",66,156,{size:10.5,font:GOTH});
+  /* 会社 */
+  drawLogo(g,452,116,34);
+  g.fillStyle = NAVY; text(g,COMPANY.name,492,126,{size:15,bold:true,font:GOTH});
+  g.fillStyle = "#333";
+  [COMPANY.zip, COMPANY.addr, COMPANY.tel.replace(/\./,"　").replace("TEL　","TEL ")+"　"+COMPANY.fax.replace(/\./," "), staff ? "担当　"+staff : ""].filter(Boolean)
+    .forEach((t,i) => text(g,t,492,150+i*18,{size:10.5,font:GOTH,max:238}));
+  /* 件名など */
+  [["件名",e.title],["納品場所",e.place],["現場連絡先",e.contact],["納品希望日",e.period],["支払条件",e.payment]].forEach(([k,v],i) => {
+    const y = 240 + i*26;
+    g.fillStyle = "#444"; text(g,k,66,y,{size:10,font:GOTH});
+    g.fillStyle = "#222"; text(g,v||"",150,y,{size:12.5,font:GOTH,max:576});
+    g.strokeStyle = RULE; line(g,64,y+12,730,y+12,.8);
+  });
+  /* 合計金額 */
+  g.fillStyle = NAVY; text(g,"合計金額（税込）",66,382,{size:11,bold:true,font:GOTH});
+  g.fillStyle = "#222"; text(g,"¥ "+yen(c.total+c.tax),400,380,{size:21,bold:true,font:NUM,align:"right",max:250});
+  g.strokeStyle = NAVY; line(g,64,400,403,400,1.8);
+  /* 明細 */
+  const first = items.slice(0,FIRST), more = items.length > FIRST;
+  const t = matTable(g,420,first,FIRST,1);
+  let y = t.bottom;
+  if(!more) y = totals(g,t);
+  else { g.fillStyle="#444"; text(g,"次のページへ続きます",730,t.bottom+14,{size:10.5,font:GOTH,align:"right"}); y = t.bottom+24; }
+  /* 備考 */
+  const by = Math.max(y+20, 960);
+  g.fillStyle = NAVY; text(g,"備考",66,by,{size:10.5,bold:true,font:GOTH});
+  g.strokeStyle = RULE; g.lineWidth = .8; g.strokeRect(64,by+12,666,PH-60-(by+12));
+  if(e.note){ g.fillStyle="#222"; String(e.note).split(/\n/).slice(0,4).forEach((l,i)=>text(g,l,74,by+30+i*20,{size:11.5,font:GOTH,max:646})); }
+  out.push(cv);
+  /* 2ページ目から */
+  for(let i=FIRST;i<items.length;i+=NEXT){
+    const p = newPortrait(), pg = out.length+1;
+    p.g.fillStyle = NAVY; text(p.g,"発　注　書（明細）",64,60,{size:18,bold:true,font:GOTH});
+    p.g.fillStyle = "#444"; text(p.g,to+"　御中",730,62,{size:11,font:GOTH,align:"right",max:330});
+    p.g.strokeStyle = NAVY; line(p.g,64,80,730,80,1.6);
+    const tt = matTable(p.g,100,items.slice(i,i+NEXT),NEXT,i+1);
+    if(i+NEXT >= items.length) totals(p.g,tt);
+    p.g.fillStyle = "#666"; text(p.g,pg+" ページ",PW/2,PH-36,{size:10,font:NUM,align:"center"});
+    out.push(p.cv);
+  }
+  if(out.length > 1){ const g1 = out[0].getContext("2d"); g1.save(); g1.setTransform(SC,0,0,SC,0,0); g1.fillStyle="#666"; text(g1,"1 ページ",PW/2,PH-36,{size:10,font:NUM,align:"center"}); g1.restore(); }
+  return out;
+}
+/* 材料発注書のExcel（発注書の雛形。A4縦・メイリオ） */
+async function saveMatXlsx(){
+  const e = cur, c = calc(e), items = e.items.filter(it => !isBlank(it)), wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("材料発注書",{pageSetup:{paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.5,right:.5,top:.6,bottom:.6,header:.3,footer:.3}},views:[{showGridLines:false}]});
+  ws.columns = [{width:5},{width:26},{width:20},{width:7},{width:6},{width:10},{width:12},{width:14}];
+  const F = (size,bold,color) => ({name:"メイリオ",size:size||10,bold:!!bold,color:{argb:"FF"+(color||"222222")}});
+  const thin = {style:"thin",color:{argb:"FF8B9AB3"}}, navy = {style:"medium",color:{argb:"FF1F3359"}};
+  const put = (r,col,v,o={}) => { const cl = ws.getCell(r,col); cl.value = v; cl.font = F(o.size,o.bold,o.color); cl.alignment = o.al ? {horizontal:o.al,vertical:"middle"} : {vertical:"middle"}; if(o.fmt) cl.numFmt = o.fmt; return cl; };
+  const under = (r,c1,c2,b) => { for(let i=c1;i<=c2;i++) ws.getCell(r,i).border = {...(ws.getCell(r,i).border||{}), bottom:b}; };
+  put(1,1,"発　注　書",{size:20,bold:true,color:"1F3359"}); put(1,6,"発注日",{size:9,color:"444444",al:"right"});
+  ws.mergeCells(1,7,1,8); put(1,7,e.date ? jdate(e.date) : "　　年　　月　　日",{size:10,al:"right"});
+  under(1,1,8,navy); ws.getRow(1).height = 34;
+  ws.mergeCells(2,6,2,8); put(2,6,"発注No.　"+(e.orderNo||""),{size:9,color:"444444",al:"right"});
+  ws.mergeCells(3,1,3,4); put(3,1,String(e.client||"").replace(/\s*(御中|様|殿)$/,"")+"　御中",{size:13});
+  under(3,1,4,{style:"thin",color:{argb:"FF222222"}}); ws.getRow(3).height = 24;
+  put(4,1,"下記のとおり発注いたします。",{size:9,color:"444444"});
+  [[COMPANY.name,12,true,"1F3359"],[COMPANY.zip,9],[COMPANY.addr,9],[COMPANY.tel+"　"+COMPANY.fax,9],[e.staff?"担当　"+e.staff:"",9]]
+    .forEach(([v,sz,b,col],i) => { ws.mergeCells(3+i,6,3+i,8); put(3+i,6,v,{size:sz,bold:b,color:col||"333333"}); });
+  let r = 9;
+  [["件名",e.title],["納品場所",e.place],["現場連絡先",e.contact],["納品希望日",e.period],["支払条件",e.payment]].forEach(([k,v]) => {
+    ws.mergeCells(r,1,r,2); put(r,1,k,{size:9,color:"444444"}); ws.mergeCells(r,3,r,8); put(r,3,v||"",{size:10.5});
+    under(r,1,8,thin); ws.getRow(r).height = 20; r++;
+  });
+  r++;
+  ws.mergeCells(r,1,r,2); put(r,1,"合計金額（税込）",{size:10,bold:true,color:"1F3359"});
+  ws.mergeCells(r,3,r,4); const tot = put(r,3,null,{size:16,bold:true,al:"right",fmt:'"¥ "#,##0'});
+  under(r,1,4,navy); ws.getRow(r).height = 28;
+  r += 2;
+  const hr = r;
+  ["No","品　名","規格・寸法","数量","単位","単価","金額","備考"].forEach((h,i) => {
+    const cl = put(hr,i+1,h,{size:9.5,bold:true,color:"1F3359",al:"center"});
+    cl.fill = {type:"pattern",pattern:"solid",fgColor:{argb:"FFDFE6F2"}}; cl.border = {top:navy,bottom:thin,left:thin,right:thin};
+  });
+  const n = Math.max(15, items.length), first = hr+1;
+  for(let i=0;i<n;i++){
+    const rr = first+i, it = items[i] || {}, q = it.q===""||it.q==null ? null : num(it.q), p = it.p===""||it.p==null ? null : num(it.p);
+    put(rr,1,i+1,{size:9,al:"center"}); put(rr,2,it.n||"",{size:10}); put(rr,3,it.k||"",{size:9});
+    put(rr,4,q,{size:10,al:"right",fmt:"#,##0.##"}); put(rr,5,it.u||"",{size:9,al:"center"}); put(rr,6,p,{size:10,al:"right",fmt:"#,##0"});
+    const g = ws.getCell(rr,7); g.value = q!=null && p!=null ? {formula:"D"+rr+"*F"+rr,result:amount(it)} : null;
+    g.font = F(10); g.numFmt = "#,##0"; g.alignment = {horizontal:"right",vertical:"middle"};
+    put(rr,8,it.m||"",{size:8.5});
+    for(let j=1;j<=8;j++) ws.getCell(rr,j).border = {top:thin,bottom:i===n-1?navy:thin,left:thin,right:thin};
+    ws.getRow(rr).height = 21;
+  }
+  const last = first+n-1; r = last+1;
+  [["小計",{formula:"SUM(G"+first+":G"+last+")",result:c.total}],["消費税（10%）",{formula:"ROUNDDOWN(G"+r+"*0.1,0)",result:c.tax}],["合計",{formula:"G"+r+"+G"+(r+1),result:c.total+c.tax}]].forEach(([k,v],i) => {
+    const rr = r+i, end = i===2; ws.mergeCells(rr,5,rr,6);
+    put(rr,5,k,{size:9.5,bold:end,color:end?"1F3359":"333333"});
+    const g = ws.getCell(rr,7); g.value = v; g.font = F(end?11:10,end); g.numFmt = "#,##0"; g.alignment = {horizontal:"right",vertical:"middle"};
+    under(rr,5,7,end?navy:thin);
+  });
+  tot.value = {formula:"G"+(r+2),result:c.total+c.tax};
+  r += 4;
+  put(r,1,"備考",{size:9.5,bold:true,color:"1F3359"}); r++;
+  ws.mergeCells(r,1,r+3,8); const nb = put(r,1,e.note||"",{size:10}); nb.alignment = {vertical:"top",wrapText:true};
+  for(let i=r;i<=r+3;i++) for(let j=1;j<=8;j++){
+    const b = {}; if(i===r) b.top = thin; if(i===r+3) b.bottom = thin; if(j===1) b.left = thin; if(j===8) b.right = thin; ws.getCell(i,j).border = b;
+  }
+  ws.pageSetup.printArea = "A1:H"+(r+3);
+  const buf = await wb.xlsx.writeBuffer();
+  await saveFile(fileName("xlsx"), new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+}
 async function saveBillXlsx(){
+  if(kindOf(cur)==="mat") return saveMatXlsx();
   const e = cur, po = isOrder(kindOf(e)), mat = kindOf(e)==="mat", {c, rows} = billRows(e), wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(KINDS[kindOf(e)].doc,{pageSetup:{paperSize:9,orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0}});
   ws.columns = [{width:34},{width:30},{width:7},{width:11},{width:12},{width:15},{width:18}];
@@ -1041,17 +1215,18 @@ async function saveBillXlsx(){
 const newId = () => "e"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const blankDoc = client => {
   const d = {...blank(), id:newId(), client};
+  if(mode==="mat") try { d.staff = localStorage.getItem("onso-staff") || ""; } catch {}
   return mode==="est" ? d : {...d, kind:mode, rate:"0", round:0, period:"", payment:isOrder(mode)?d.payment:""};
 };
 function startDoc(d){ cur = d; list.push(cur); openItem = null; openCats.clear(); view = "edit"; touch(); $("#modal").classList.remove("on"); render(); scrollTo(0,0); }
 const estimates = () => newest(list.filter(e => kindOf(e)==="est" && e.items.length));
 function openFrom(all){
   const mine = estimates().filter(e => isOrder(mode) || all || keyOf(e.client)===group);
-  $("#box").innerHTML = `<div class="h"><b style="flex:1">${KINDS[mode].doc}を作る</b><button data-a="close">閉じる</button></div><div class="b">
-    <button data-a="blankdoc" style="width:100%;margin-top:12px">何もないところから作る</button>
-    <div class="ohead">見積から作る${mode==="po" ? "（単価は空欄になります）" : mode==="mat" ? "（現場をつなぎます。材料はこのあと入れます）" : ""}</div>
+  $("#box").innerHTML = `<div class="h"><b style="flex:1">${KINDS[mode].doc}の作成</b><button data-a="close">閉じる</button></div><div class="b">
+    <button data-a="blankdoc" style="width:100%;margin-top:12px">新規に作成</button>
+    <div class="ohead">見積から作成${mode==="po" ? "（単価は空欄になります）" : mode==="mat" ? "（原価の現場と連携します。材料は後から追加します）" : ""}</div>
     ${mine.map(e => `<div class="orow"><button class="pick" data-a="fromest" data-id="${esc(e.id)}"><span>${esc(e.title||"(工事件名 未入力)")}<br><span class="tag">${esc(e.client)}　${esc(String(e.date).replace(/-/g,"."))}　¥${yen(calc(e).total)}</span></span></button></div>`).join("")
-      || `<p class="muted">もとにできる見積がまだありません。</p>`}
+      || `<p class="muted">参照できる見積はありません。</p>`}
     ${mode==="inv" && !all ? `<button data-a="fromall" style="width:100%;margin-top:12px">ほかの元請の見積も表示</button>` : ""}</div>`;
   $("#modal").classList.add("on");
 }
@@ -1149,7 +1324,7 @@ function openSitePick(){
 /* ---- 大きく表示。指2本で拡大・縮小、1本で動かす。縦持ちのときは紙を横に回して大きく出す ---- */
 let zm = null; /* {i:ページ, k:倍率, turn:横に回すか} */
 function openZoom(i){
-  zm = {i, k:1, turn: innerHeight > innerWidth};
+  zm = {i, k:1, turn: innerHeight > innerWidth && pages[i].width > pages[i].height};
   let el = $("#zoom");
   if(!el){
     el = document.createElement("div"); el.id = "zoom"; document.body.appendChild(el);
@@ -1222,8 +1397,9 @@ async function saveFile(name, blob){
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
 }
 async function savePdf(){
-  const pdf = new window.jspdf.jsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true});
-  pages.forEach((cv,i)=>{ if(i) pdf.addPage(); pdf.addImage(cv.toDataURL("image/jpeg",0.92),"JPEG",0,0,297,210); });
+  const tall = cv => cv.height > cv.width;
+  const pdf = new window.jspdf.jsPDF({orientation:tall(pages[0])?"portrait":"landscape",unit:"mm",format:"a4",compress:true});
+  pages.forEach((cv,i)=>{ if(i) pdf.addPage("a4", tall(cv)?"portrait":"landscape"); pdf.addImage(cv.toDataURL("image/jpeg",0.92),"JPEG",0,0,tall(cv)?210:297,tall(cv)?297:210); });
   await saveFile(fileName("pdf"), pdf.output("blob"));
 }
 async function saveXlsx(){
@@ -1351,7 +1527,7 @@ document.addEventListener("click", async ev => {
   else if(a==="vplen"){ ev.preventDefault?.(); const m = stdItem(b.dataset.id); if(m){ m.len = Number(b.dataset.len); saveVP(); const y = $("#vpl").scrollTop; drawVP(); $("#vpl").scrollTop = y; } }
   else if(a==="vptab") openVP(vpv.name, vpv.cat, b.dataset.t);
   else if(a==="vprate") setVPRate();
-  else if(a==="vpratesave"){ const v = Number(String($("#vrate").value).replace(/[^\d.]/g, "")) || 0; vpBox(vpv.name).rate = v; saveVP(); openVP(vpv.name, null, "std"); toast(v ? "掛け率を" + v + "%にしました" : "掛け率を消しました"); }
+  else if(a==="vpratesave"){ const v = Number(String($("#vrate").value).replace(/[^\d.]/g, "")) || 0; vpBox(vpv.name).rate = v; saveVP(); openVP(vpv.name, null, "std"); toast(v ? "掛率を" + v + "%に設定しました" : "掛け率を消しました"); }
   else if(a==="vpsave") saveVPForm(b.dataset.id);
   else if(a==="vpdel"){ const box = vpBox(vpv.name), key = vpv.tab==="std" ? "std" : "items", t = vpv.tab, m = box[key].find(x => x.id===b.dataset.id); confirmBox("「" + m.n + "」を単価表から削除しますか？", () => { box[key] = box[key].filter(x => x !== m); saveVP(); openVP(vpv.name, null, t); }); }
   else if(a==="vpload"){ const f = $("#vpfile"); f.value = ""; f.click(); }
@@ -1590,14 +1766,14 @@ function openChecks(c){
     ${rows.length ? `<div style="padding:8px 12px 0;text-align:right"><button data-a="mall">全部選ぶ</button></div>` : ""}
     <div class="b">${rows.map(m => `<label class="ck"><input type="checkbox" value="${m.id}"><span class="cn">${esc(m.n)}${has(m) ? `<em>入力済み</em>` : ""}${m.k ? `<br><span class="tag">${esc(m.k)}</span>` : ""}</span><span class="tag">${esc(priceText(m))}</span></label>`).join("")
       || `<p class="muted">この工事のマスターはまだありません。</p>`}
-      <button data-a="mgo" style="width:100%;margin-top:14px">⚙ マスターを登録・直す</button></div>
-    ${rows.length ? `<div style="padding:10px 12px"><button class="p" id="mput" data-a="mput" style="width:100%" disabled>入れる項目にチェックしてください</button></div>` : ""}`;
+      <button data-a="mgo" style="width:100%;margin-top:14px">⚙ マスターの登録・編集</button></div>
+    ${rows.length ? `<div style="padding:10px 12px"><button class="p" id="mput" data-a="mput" style="width:100%" disabled>追加する品目を選択してください</button></div>` : ""}`;
   $("#modal").classList.add("on");
 }
 function countChecks(){
   const n = document.querySelectorAll(".ck input:checked").length, b = $("#mput");
   if(!b) return;
-  b.disabled = !n; b.textContent = n ? `選んだ${n}件を${cur && isOrder(kindOf(cur)) ? "発注書" : "見積"}に入れる` : "入れる項目にチェックしてください";
+  b.disabled = !n; b.textContent = n ? `選択した${n}品目を追加` : "追加する品目を選択してください";
 }
 function putChecks(){
   const c = opt.cat, ids = new Set([...document.querySelectorAll(".ck input:checked")].map(e => e.value));
@@ -1606,13 +1782,13 @@ function putChecks(){
   cur.items = cur.items.filter(i => !(i.c===c && isBlank(i)));
   add.forEach(m => cur.items.push({id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), c, n:m.n, k:m.k, u:m.u, q:m.u==="式"?"1":"", p:isOrder(kindOf(cur))?"":m.p, m:""}));
   openItem = null; touch(); $("#modal").classList.remove("on"); redraw();
-  toast(`${add.length}件を入れました${add.some(m => m.u!=="式") ? "。行を押して数量を入れてください" : ""}`);
+  toast(`${add.length}品目を追加しました${add.some(m => m.u!=="式") ? "。各行をタップして数量を入力してください" : ""}`);
 }
 function drawMaster(word){
   const rows = mastersOf(opt.cat).filter(m => (m.n+m.k).toLowerCase().includes(word.toLowerCase()));
   $("#olist").innerHTML = rows.map(m => `<div class="orow"><button class="pick" data-a="mpick" data-id="${m.id}">${masterLine(m)}</button></div>`).join("")
     || `<p class="muted">この工事のマスターはまだありません。</p>`;
-  $("#olist").innerHTML += `<button data-a="mgo" style="width:100%;margin-top:14px">⚙ マスターを登録・直す</button>`;
+  $("#olist").innerHTML += `<button data-a="mgo" style="width:100%;margin-top:14px">⚙ マスターの登録・編集</button>`;
   document.querySelectorAll('[data-a="otab"]').forEach(b => b.classList.toggle("p", b.dataset.t===opt.tab));
 }
 function pickMaster(id){
@@ -1650,22 +1826,22 @@ const rateOf = name => (vprices[norm(name)] || {}).rate || 0;
 const stdPrice = (m, name) => m.p || (m.l && rateOf(name) ? Math.round(m.l * rateOf(name) / 100) : 0);
 const vpArr = () => vpv.tab==="std" ? stdOf(vpv.name).map(m => ({...m, p:stdPrice(m, vpv.name), calc:!m.p && !!m.l && rateOf(vpv.name) > 0})) : vpOf(vpv.name);
 const vpMeta = m => vpv && vpv.tab==="std"
-  ? [m.l ? `上代¥${yen(m.l)}${m.calc ? `×${rateOf(vpv.name)}%` : m.p ? "" : "（掛け率が未設定）"}` : "", m.src || ""].filter(Boolean).join("　")
+  ? [m.l ? `上代¥${yen(m.l)}${m.calc ? `×${rateOf(vpv.name)}%` : m.p ? "" : "（掛率 未設定）"}` : "", m.src || ""].filter(Boolean).join("　")
   : [m.d ? m.d.replace(/-/g, ".") : "", m.site, m.cnt > 1 ? `${m.cnt}回${m.lo !== m.hi ? `（¥${yen(m.lo)}〜¥${yen(m.hi)}）` : ""}` : "", m.own ? "手入力" : ""].filter(Boolean).join("　");
-const vpPrice = m => `<span class="vpp">${m.p ? "¥"+yen(m.p) : "単価なし"}<small>/${esc(m.u || "式")}${m.l && !(vpv && vpv.tab==="std") ? `　上代¥${yen(m.l)}` : ""}</small></span>`;
+const vpPrice = m => `<span class="vpp">${m.p ? "¥"+yen(m.p) : "単価未登録"}<small>/${esc(m.u || "式")}${m.l && !(vpv && vpv.tab==="std") ? `　上代¥${yen(m.l)}` : ""}</small></span>`;
 function openVP(name, cat, tab){
   const t = tab || (stdOf(name).length || !vpOf(name).length ? "std" : "past");
   vpv = {name, cat:cat || null, word:"", mk:"", tab:t};
   const r = rateOf(name);
   $("#box").innerHTML = `<div class="h"><b style="flex:1">${esc(name)}の単価表</b><button data-a="close">閉じる</button></div>
-    <div class="vptab"><button data-a="vptab" data-t="std" class="${t==="std" ? "on" : ""}">いつもの品<small>${stdOf(name).length}</small></button><button data-a="vptab" data-t="past" class="${t==="past" ? "on" : ""}">過去の見積<small>${vpOf(name).length}</small></button></div>
+    <div class="vptab"><button data-a="vptab" data-t="std" class="${t==="std" ? "on" : ""}">登録品目<small>${stdOf(name).length}</small></button><button data-a="vptab" data-t="past" class="${t==="past" ? "on" : ""}">見積履歴<small>${vpOf(name).length}</small></button></div>
     <div style="padding:10px 12px 0"><input id="vps" class="search" type="search" placeholder="品名・品番で検索" style="margin:0"></div>
     <div class="vpmk" id="vpmk"></div>
     ${cat ? "" : t==="std"
-      ? `<div class="vptools"><button class="p" data-a="vpnew">＋ 品目を追加</button><button data-a="vprate">掛け率 ${r ? r+"%" : "未設定"}</button></div>`
+      ? `<div class="vptools"><button class="p" data-a="vpnew">＋ 品目を追加</button><button data-a="vprate">掛率 ${r ? r+"%" : "未設定"}</button></div>`
       : `<div class="vptools"><button class="p" data-a="vpnew">＋ 単価を追加</button></div>`}
     <div class="b" id="vpl"></div>
-    ${cat ? `<div style="padding:10px 12px"><button class="p" id="mput" data-a="vput" style="width:100%" disabled>入れる項目にチェックしてください</button></div>` : ""}`;
+    ${cat ? `<div style="padding:10px 12px"><button class="p" id="mput" data-a="vput" style="width:100%" disabled>追加する品目を選択してください</button></div>` : ""}`;
   $("#modal").classList.add("on");
   drawVP();
 }
@@ -1685,16 +1861,16 @@ function drawVP(){
     return names.map(n => cnt(n) > 1 && vpv.tab==="std" ? `<div class="vpser">${esc(n)}</div>` + r.filter(m => m.n===n).map(m => row(m, true)).join("") : r.filter(m => m.n===n).map(m => row(m, false)).join("")).join(""); };
   const group = row => mks.map(k => { const r = byMk(k); return r.length ? (mks.length > 1 && !vpv.mk ? `<div class="vph">${esc(k)}<small>${r.length}件</small></div>` : "") + series(r, row) : ""; }).join("");
   const label = (m, sub) => sub ? `${esc(m.k || m.n)}` : `${esc(m.n)}${m.k ? `<br><span class="tag">${esc(m.k)}</span>` : ""}`;
-  const empty = `<p class="muted">${all.length ? "見つかりません。" : vpv.tab==="std"
-    ? "いつも頼む品はまだありません。<br>「＋ 品目を追加」で、メーカー・品名・規格・上代を入れてください。"
-    : "過去の見積の単価はありません。"}</p>`;
+  const empty = `<p class="muted">${all.length ? "該当する品目はありません。" : vpv.tab==="std"
+    ? "登録済みの品目はありません。<br>「＋ 品目を追加」から、メーカー・品名・規格・上代を登録してください。"
+    : "見積履歴の単価はありません。"}</p>`;
   if(vpv.cat){
     const has = m => cur.items.some(i => i.c===vpv.cat && i.n===m.n && (i.k||"")===(m.k||""));
-    $("#vpl").innerHTML = group((m, sub) => `<label class="ck"><input type="checkbox" value="${esc(m.id)}"><span class="cn">${label(m, sub)}${has(m) ? "<em>入力済み</em>" : ""}<span class="vpsub">${esc(vpMeta(m))}</span></span>${isM(m) && m.p ? `<span class="vpp">¥${yen(perPiece(m))}<small>/本（${lenOf(m).toFixed(1)}m）</small></span>` : vpPrice(m)}</label>${isM(m) && vpv.tab==="std" ? lenChips(m) : ""}`) || empty;
+    $("#vpl").innerHTML = group((m, sub) => `<label class="ck"><input type="checkbox" value="${esc(m.id)}"><span class="cn">${label(m, sub)}${has(m) ? "<em>入力済み</em>" : ""}<span class="vpsub">${esc(vpMeta(m))}</span></span>${isM(m) && m.p ? `<span class="vpp">¥${yen(perPiece(m))}<small>/本（L=${lenOf(m).toFixed(1)}m）</small></span>` : vpPrice(m)}</label>${isM(m) && vpv.tab==="std" ? lenChips(m) : ""}`) || empty;
     countChecks();
   } else {
     $("#vpl").innerHTML = vpv.tab==="std"
-      ? group((m, sub) => `<div class="vps2"><div class="top"><button class="nm" data-a="vpedit" data-id="${esc(m.id)}">${label(m, sub)}<span class="vpsub">${esc(vpMeta(m))}</span></button><input class="vpin num" data-vpid="${esc(m.id)}" inputmode="decimal" enterkeyhint="done" value="${m.calc ? "" : esc(m.p || "")}" placeholder="${m.calc ? yen(m.p) : "単価"}"><span class="vpu">/${esc(m.u || "式")}</span></div>${isM(m) ? lenChips(m) + `<div class="vpone" data-one="${esc(m.id)}">${m.p ? `1本（${lenOf(m).toFixed(1)}m）<b>¥${yen(perPiece(m))}</b>` : "単価を入れると1本の値段が出ます"}</div>` : ""}</div>`) || empty
+      ? group((m, sub) => `<div class="vps2"><div class="top"><button class="nm" data-a="vpedit" data-id="${esc(m.id)}">${label(m, sub)}<span class="vpsub">${esc(vpMeta(m))}</span></button><input class="vpin num" data-vpid="${esc(m.id)}" inputmode="decimal" enterkeyhint="done" value="${m.calc ? "" : esc(m.p || "")}" placeholder="${m.calc ? yen(m.p) : "単価"}"><span class="vpu">/${esc(m.u || "式")}</span></div>${isM(m) ? lenChips(m) + `<div class="vpone" data-one="${esc(m.id)}">${m.p ? `1本（L=${lenOf(m).toFixed(1)}m）<b>¥${yen(perPiece(m))}</b>` : "単価を入力すると1本あたりの金額を表示します"}</div>` : ""}</div>`) || empty
       : group(m => `<button class="vprow" data-a="vpedit" data-id="${esc(m.id)}"><span class="cn">${esc(m.n)}${m.k ? `<br><span class="tag">${esc(m.k)}</span>` : ""}<span class="vpsub">${esc(vpMeta(m))}</span></span>${vpPrice(m)}</button>`) || empty;
   }
 }
@@ -1717,7 +1893,7 @@ function putVP(){
   add.forEach(m => { const c = c0 || guessCat(m); openCats.add(c); const mm = isM(m), k = [makerOf(m)==="その他" ? "" : makerOf(m), m.k, mm ? "L=" + Math.round(lenOf(m) * 1000) : ""].filter(Boolean).join(" ").replace(/^(\S+) \1/, "$1");
     cur.items.push({id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), c, n:m.n, k, u:mm ? "本" : (m.u||"式"), q:m.u==="式"?"1":"", p:mm ? (m.p ? String(perPiece(m)) : "") : (m.p ? String(m.p) : ""), m:""}); });
   openCats.add(c); openItem = null; touch(); $("#modal").classList.remove("on"); redraw();
-  toast(`${add.length}件を入れました${add.some(m => m.u!=="式") ? "。行を押して数量を入れてください" : ""}`);
+  toast(`${add.length}品目を追加しました${add.some(m => m.u!=="式") ? "。各行をタップして数量を入力してください" : ""}`);
 }
 function vpBox(name){
   const k = norm(name);
@@ -1729,16 +1905,16 @@ function openVPForm(id){
   const std = vpv.tab==="std";
   const m = (std ? stdOf(vpv.name) : vpOf(vpv.name)).find(x => x.id===id) || {n:"", k:"", u:"", p:"", l:"", mk:vpv.mk};
   const mk = id ? makerOf(m) : (vpv.mk || "");
-  $("#box").innerHTML = `<div class="h"><b style="flex:1">${id ? "直す" : std ? "品目を追加" : "単価を追加"}</b><button data-a="vpback">戻る</button></div>
+  $("#box").innerHTML = `<div class="h"><b style="flex:1">${id ? "編集" : std ? "品目を追加" : "単価を追加"}</b><button data-a="vpback">戻る</button></div>
     <div class="b">
       <label>メーカー<input id="vmk" value="${esc(mk==="その他" ? "" : mk)}" list="vmkl" placeholder="例: 八潮建材"><datalist id="vmkl">${MAKERS.map(([k]) => `<option value="${esc(k)}">`).join("")}</datalist></label>
       <label>品名<input id="vn" value="${esc(m.n)}" placeholder="例: 石膏ボード 12.5"></label>
       <label>規格・品番<input id="vk" value="${esc(m.k)}" placeholder="例: 910×1820"></label>
       <div style="display:flex;gap:8px"><label style="flex:1">単位<input id="vu" value="${esc(m.u)}" placeholder="枚"></label>
         ${std ? `<label style="flex:1">上代（税抜）<input id="vl" class="num" inputmode="numeric" value="${esc(m.l || "")}"></label>` : ""}
-        <label style="flex:1">${std ? "仕入れ値" : "単価（税抜）"}<input id="vp" class="num" inputmode="numeric" value="${esc(m.p || "")}" placeholder="${std ? "上代×掛け率" : ""}"></label></div>
-      ${std ? `<p class="muted" style="font-size:12px;margin:6px 0 0">仕入れ値が空なら、上代×掛け率（${rateOf(vpv.name) ? rateOf(vpv.name)+"%" : "未設定"}）で出します。${m.src ? `<br>上代の出典: ${esc(m.src)}` : ""}</p>` : ""}
-      ${!std && id && m.d ? `<p class="muted" style="font-size:12px">もとの見積: ${esc(vpMeta(m))}</p>` : ""}
+        <label style="flex:1">${std ? "仕入単価" : "単価（税抜）"}<input id="vp" class="num" inputmode="numeric" value="${esc(m.p || "")}" placeholder="${std ? "上代×掛率" : ""}"></label></div>
+      ${std ? `<p class="muted" style="font-size:12px;margin:6px 0 0">仕入単価が未入力の場合は、上代×掛率（${rateOf(vpv.name) ? rateOf(vpv.name)+"%" : "未設定"}）で算出します。${m.src ? `<br>上代の出典: ${esc(m.src)}` : ""}</p>` : ""}
+      ${!std && id && m.d ? `<p class="muted" style="font-size:12px">参照元の見積: ${esc(vpMeta(m))}</p>` : ""}
       <button class="p" data-a="vpsave" data-id="${esc(id || "")}" style="width:100%;margin-top:12px">保存</button>
       ${id ? `<button data-a="vpdel" data-id="${esc(id)}" style="width:100%;margin-top:10px;color:#ff8a8a">削除</button>` : ""}
     </div>`;
@@ -1747,32 +1923,32 @@ function openVPForm(id){
 function saveVPForm(id){
   const num = v => Number(String(v).replace(/[^\d.]/g, "")) || 0;
   const n = $("#vn").value.trim(), p = num($("#vp").value);
-  if(!n) return toast("品名を入れてください。");
+  if(!n) return toast("品名を入力してください。");
   const box = vpBox(vpv.name), std = vpv.tab==="std";
   const rec = {n, k:$("#vk").value.trim(), u:$("#vu").value.trim() || (std ? "" : "式"), p, mk:$("#vmk").value.trim(), own:true};
   if(std){
     rec.l = num($("#vl").value);
     const m = id && box.std.find(x => x.id===id);
     if(m) Object.assign(m, rec); else box.std.push({id:"s"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), ...rec});
-    saveVP(); openVP(vpv.name, null, "std"); return toast(m ? "直しました" : "追加しました");
+    saveVP(); openVP(vpv.name, null, "std"); return toast(m ? "更新しました" : "追加しました");
   }
   rec.d = new Date().toISOString().slice(0,10);
   const m = id && box.items.find(x => x.id===id);
   if(m) Object.assign(m, rec, {cnt:1, lo:p, hi:p});
   else box.items.unshift({id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), ...rec, site:"", cnt:1, lo:p, hi:p});
-  saveVP(); openVP(vpv.name, null, "past"); toast(m ? "直しました" : "追加しました");
+  saveVP(); openVP(vpv.name, null, "past"); toast(m ? "更新しました" : "追加しました");
 }
 function stdItem(id){ return vpBox(vpv.name).std.find(x => x.id===id); }
 function vpInput(el){
   const m = stdItem(el.dataset.vpid); if(!m) return;
   m.p = Number(String(el.value).replace(/[^\d.]/g, "")) || 0;
   const one = document.querySelector(`[data-one="${el.dataset.vpid}"]`);
-  if(one){ const v = {...m, p:stdPrice(m, vpv.name)}; one.innerHTML = v.p ? `1本（${lenOf(v).toFixed(1)}m）<b>¥${yen(perPiece(v))}</b>` : "単価を入れると1本の値段が出ます"; }
+  if(one){ const v = {...m, p:stdPrice(m, vpv.name)}; one.innerHTML = v.p ? `1本（L=${lenOf(v).toFixed(1)}m）<b>¥${yen(perPiece(v))}</b>` : "単価を入力すると1本あたりの金額を表示します"; }
 }
 function setVPRate(){
-  $("#box").innerHTML = `<div class="h"><b style="flex:1">掛け率</b><button data-a="vpback">戻る</button></div>
-    <div class="b"><p style="font-size:14px;line-height:1.7;margin-top:0">${esc(vpv.name)}から買うときの、上代に対する割合です。<br>例: 上代の6掛けなら 60</p>
-      <label>掛け率（%）<input id="vrate" class="num" inputmode="decimal" value="${esc(rateOf(vpv.name) || "")}" placeholder="60"></label>
+  $("#box").innerHTML = `<div class="h"><b style="flex:1">掛率</b><button data-a="vpback">戻る</button></div>
+    <div class="b"><p style="font-size:14px;line-height:1.7;margin-top:0">${esc(vpv.name)}からの仕入掛率（上代に対する%）です。<br>例：6掛けの場合は 60</p>
+      <label>掛率（%）<input id="vrate" class="num" inputmode="decimal" value="${esc(rateOf(vpv.name) || "")}" placeholder="60"></label>
       <button class="p" data-a="vpratesave" style="width:100%;margin-top:12px">保存</button></div>`;
   $("#modal").classList.add("on");
 }
@@ -2000,7 +2176,7 @@ function doImport(){
   if(!rows.length) return toast("入れる行を選んでください。");
   try { localStorage.setItem("onso-markup", imp.rate); } catch {}
   rows.forEach((r,i) => cur.items.push({id:"i"+Date.now().toString(36)+i, c:imp.cat, n:r.name, k:r.spec, u:r.unit, q:String(r.qty), p:String(sellPrice(r.price)), m:"", cost:r.price, vendor:imp.vendor}));
-  openCats.add(imp.cat); touch(); $("#modal").classList.remove("on"); render(); toast(`${imp.cat}に${rows.length}行を入れました`); imp = null;
+  openCats.add(imp.cat); touch(); $("#modal").classList.remove("on"); render(); toast(`${imp.cat}に${rows.length}行を追加しました`); imp = null;
 }
 document.addEventListener("change", ev => {
   const t = ev.target;
