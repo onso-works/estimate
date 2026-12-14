@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <script>
 (function(){
-  var V = "8c6807f45d2d";
+  var V = "2dc31b99e48b";
   function check(){
     fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
       var m = t.match(/var V = "([0-9a-f]{12})"/);
@@ -1726,16 +1726,30 @@ document.addEventListener("change", ev => {
 /* 右にフリックで1つ前の画面へ戻る */
 function goBack(){
   const tap = a => document.querySelector(`[data-a="${a}"]`)?.click();
+  if(zm){ closeZoom(); return; }
   if($("#modal").classList.contains("on")){ $("#modal").classList.remove("on"); if(view==="edit") render(); return; }
   if(view==="preview") tap("edit");
-  else if(view==="edit") return;   /* 入力中は指が当たって戻らないようにする（戻るのは左上の「‹ 一覧」） */
+  else if(view==="edit") editBack();
   else if(view==="list") tap(group===null ? "start" : "home");
   else if(view==="master") tap("mback");
+}
+/* 入力画面は、開いている所から1つずつ閉じる(行 → 工事の枠 → 表紙の項目 → 表紙 → 一覧) */
+function editBack(){
+  if(openItem){
+    const it = cur.items.find(x => x.id===openItem);
+    openItem = null;
+    if(!it || isBlank(it)){ cur.items = cur.items.filter(x => x !== it); touch(); }
+    flush(); redraw(); return;
+  }
+  if(openCats.size){ [...openCats].forEach(closeSec); return; }
+  if(openHead){ openHead = null; redraw(); return; }
+  if(headBox[cur.id]){ headBox[cur.id] = false; redraw(); return; }
+  document.querySelector('[data-a="back"]')?.click();
 }
 let flick = null;
 document.addEventListener("touchstart", ev => {
   const t = ev.touches[0];
-  flick = ev.touches.length===1 && !ev.target.closest(".tabs, #zoom") ? {x:t.clientX, y:t.clientY, at:Date.now()} : null;
+  flick = ev.touches.length===1 && !ev.target.closest(".tabs") && !(zm && zm.k > 1.05) ? {x:t.clientX, y:t.clientY, at:Date.now()} : null;
 }, {passive:true});
 document.addEventListener("touchend", ev => {
   if(!flick) return;
