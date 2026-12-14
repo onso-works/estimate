@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <script>
 (function(){
-  var V = "5c6ea7dc974c";
+  var V = "10145d994ea7";
   function check(){
     fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
       var m = t.match(/var V = "([0-9a-f]{12})"/);
@@ -1317,6 +1317,9 @@ document.addEventListener("click", async ev => {
   else if(a==="vpsave") saveVPForm(b.dataset.id);
   else if(a==="vpdel"){ const box = vpBox(vpv.name), m = box.items.find(x => x.id===b.dataset.id); confirmBox(`「${m.n}」を単価一覧から削除しますか？`, () => { box.items = box.items.filter(x => x !== m); saveVP(); openVP(vpv.name); }); }
   else if(a==="vpload"){ const f = $("#vpfile"); f.value = ""; f.click(); }
+  else if(a==="vplinkform") openVPLink();
+  else if(a==="vplinkgo"){ loadVPLink($("#vplink").value).then(() => { if(vpv) openVP(vpv.name); }); }
+  else if(a==="vpupd") loadVPLink(vpLink);
   else if(a==="vpfrom"){ const it = cur.items.find(x => x.id===b.closest("[data-i]").dataset.i); vpFromRow(it); }
   else if(a==="mall"){ const all = [...document.querySelectorAll(".ck input")], on = all.some(e => !e.checked); all.forEach(e => e.checked = on); b.textContent = on ? "全部はずす" : "全部選ぶ"; countChecks(); }
   else if(a==="mput") putChecks();
@@ -1591,7 +1594,7 @@ function openVP(name, cat){
   vpv = {name, cat:cat || null, word:""};
   $("#box").innerHTML = `<div class="h"><b style="flex:1">${esc(name)}の単価一覧</b><button data-a="close">閉じる</button></div>
     <div style="padding:10px 12px 0"><input id="vps" class="search" type="search" placeholder="品名・品番で検索" style="margin:0"></div>
-    ${cat ? "" : `<div class="vptools"><button class="p" data-a="vpnew">＋ 単価を追加</button><button data-a="vpload">一覧ファイルを読み込む</button></div>`}
+    ${cat ? "" : `<div class="vptools"><button class="p" data-a="vpnew">＋ 単価を追加</button>${vpLink ? `<button data-a="vpupd">⟳ 最新に更新</button>` : ""}<button data-a="vplinkform">Dropboxから読み込む</button></div>`}
     <div class="b" id="vpl"></div>
     ${cat ? `<div style="padding:10px 12px"><button class="p" id="mput" data-a="vput" style="width:100%" disabled>入れる項目にチェックしてください</button></div>` : ""}`;
   $("#modal").classList.add("on");
@@ -1655,12 +1658,44 @@ function vpFromRow(it){
   saveVP(); redraw(); toast(`「${it.n}」を${cur.client || "発注先"}の単価一覧に登録しました`);
 }
 /* Dropboxなどに置いた単価一覧ファイル(業者別単価一覧.json)を読み込む。手で入れた単価は残す */
-function loadVPFile(file){
-  const r = new FileReader();
-  r.onload = () => {
+let vpLink = (() => { try { return localStorage.getItem("onso-vplink") || ""; } catch { return ""; } })();
+function saveVPLink(u){
+  vpLink = u;
+  try { localStorage.setItem("onso-vplink", u); } catch {}
+  if(db) db.doc("settings/vplink").set({id:"vplink", url:u}).catch(() => {});
+}
+/* Dropboxの共有リンク → 中身を直接取れるアドレス */
+function dropboxRaw(u){
+  let x; try { x = new URL(u.trim()); } catch { return ""; }
+  if(!/dropbox\.com$/.test(x.hostname) && !/dropboxusercontent\.com$/.test(x.hostname)) return "";
+  x.hostname = "dl.dropboxusercontent.com"; x.searchParams.delete("dl"); x.searchParams.delete("raw");
+  return x.toString();
+}
+async function loadVPLink(u){
+  const raw = dropboxRaw(u);
+  if(!raw) return toast("Dropboxのリンクを貼り付けてください。");
+  toast("読み込んでいます…");
+  try {
+    const res = await fetch(raw, {cache:"no-store"});
+    if(!res.ok) throw new Error(res.status);
+    const text = await res.text();
+    if(applyVP(text)) saveVPLink(u.trim());
+  } catch { toast("読み込めませんでした。リンクと電波を確かめてください。"); }
+}
+function openVPLink(){
+  $("#box").innerHTML = `<div class="h"><b style="flex:1">Dropboxから読み込む</b><button data-a="vpback">戻る</button></div>
+    <div class="b">
+      <p style="font-size:14px;line-height:1.7;margin-top:0">1. Dropboxアプリで「オンソー › オンソーアプリ › 単価一覧」を開く<br>2. 「業者別単価一覧.json」の「…」→「リンクをコピー」<br>3. 下の欄に貼り付けて「読み込む」</p>
+      <label>Dropboxのリンク<input id="vplink" value="${esc(vpLink)}" placeholder="https://www.dropbox.com/scl/fi/..." autocomplete="off"></label>
+      <button class="p" data-a="vplinkgo" style="width:100%;margin-top:12px">読み込む</button>
+      <p class="muted" style="font-size:12px">一度読み込むと、次からは単価一覧の「最新に更新」だけで読み込めます。</p>
+    </div>`;
+  $("#modal").classList.add("on");
+}
+function applyVP(text){
     let j;
-    try { j = JSON.parse(r.result); } catch { return toast("単価一覧のファイルではありません。"); }
-    if(j?.kind !== "onso-vprices" || !j.vendors) return toast("単価一覧のファイルではありません。");
+    try { j = JSON.parse(text); } catch { toast("単価一覧のファイルではありません。"); return false; }
+    if(j?.kind !== "onso-vprices" || !j.vendors){ toast("単価一覧のファイルではありません。"); return false; }
     let nv = 0, ni = 0;
     for(const [name, items] of Object.entries(j.vendors)){
       const box = vpBox(name);
@@ -1669,7 +1704,11 @@ function loadVPFile(file){
     }
     saveVP(); toast(`${nv}社・${ni}件の単価を読み込みました（${j.made || ""}版）`);
     if(vpv && $("#modal").classList.contains("on")) openVP(vpv.name);
-  };
+    return true;
+}
+function loadVPFile(file){
+  const r = new FileReader();
+  r.onload = () => applyVP(r.result);
   r.readAsText(file);
 }
 
@@ -1897,6 +1936,8 @@ document.addEventListener("visibilitychange", ()=>{ if(document.hidden) flush();
     if(k){ setMyCats([...(k.list || [])]); if(view==="master" && !$("#modal").classList.contains("on")) render(); }
     const m = snap.docs.map(x => x.data()).find(x => x.id==="master");
     if(m){ master = JSON.parse(JSON.stringify(m.items || [])); if(view==="master" && !$("#modal").classList.contains("on")) render(); }
+    const vl = snap.docs.map(x => x.data()).find(x => x.id==="vplink");
+    if(vl && vl.url){ vpLink = vl.url; try { localStorage.setItem("onso-vplink", vl.url); } catch {} }
     const vp = snap.docs.map(x => x.data()).find(x => x.id==="vprices");
     if(vp){ vprices = JSON.parse(JSON.stringify(vp.map || {})); try { localStorage.setItem(VP_LS, JSON.stringify(vprices)); } catch {} }
     const n = snap.docs.map(x => x.data()).find(x => x.id==="names");
