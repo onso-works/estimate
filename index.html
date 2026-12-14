@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <script>
 (function(){
-  var V = "10145d994ea7";
+  var V = "ad9d07a2f115";
   function check(){
     fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
       var m = t.match(/var V = "([0-9a-f]{12})"/);
@@ -172,6 +172,13 @@ button.trade{color:var(--acc);font-weight:700;font-size:14px;padding:6px 8px;whi
 .vprow .cn,.ck .cn{line-height:1.45}
 .vpp{flex:none;text-align:right;font-size:14px;font-weight:700}
 .vpp small,.vpsub{display:block;font-size:11px;font-weight:400;color:var(--mute)}
+.vpmk{display:flex;flex:none;gap:6px;overflow-x:auto;overflow-y:hidden;padding:10px 12px 2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.vpmk::-webkit-scrollbar{display:none}
+.vpmk button{flex:none;min-height:36px;padding:0 12px;border-radius:18px;font-size:14px;white-space:nowrap}
+.vpmk button.on{background:#4fd1b5;color:#0b2033;border-color:#4fd1b5;font-weight:700}
+.vpmk small{opacity:.75;margin-left:3px}
+.vph{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 4px;padding-bottom:4px;border-bottom:1px solid rgba(79,209,181,.5);font-weight:700;font-size:15px}
+.vph small{font-weight:400;opacity:.7}
 .vptools{display:flex;gap:8px;padding:8px 12px 0}
 .vptools button{flex:1}
 button.rx{border:0;background:none;color:var(--red);font-size:15px;padding:0;width:30px;height:32px}
@@ -518,7 +525,7 @@ function renderList(){
   $("#top").innerHTML = group===null
     ? `<button class="gear" data-a="gear" aria-label="設定（マスター登録）">⚙</button><span data-a="start" style="display:flex;cursor:pointer">${LOGO}</span><div class="brand"><b>帳票管理</b><span>オンソー有限会社</span></div><button class="new" data-a="addclient" ${ready?"":"disabled"}>＋ ${KINDS[mode].who}を追加</button>`
     : `<button data-a="home">‹ ${KINDS[mode].who}</button><h1>${esc(groupName())}</h1><button class="p new" data-a="new" ${ready?"":"disabled"}>＋ 新規作成</button>`;
-  $("#main").innerHTML = `${kindTabs()}${group===null ? "" : `<div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px">${isOrder(mode) ? `<button class="p" data-a="vplist">¥ 単価一覧（${vpOf(groupName()).length}件）</button>` : ""}<button data-a="rename">株式会社・有限会社を直す</button></div>`}<input id="s" class="search" type="search" placeholder="${group===null?KINDS[mode].who+"名・工事件名で検索":"工事件名で検索"}" value="${esc(search)}"><div id="rows"></div>`;
+  $("#main").innerHTML = `${kindTabs()}${group===null ? "" : `<div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px">${isOrder(mode) ? `<button class="p" data-a="vplist">¥ 単価表（${vpOf(groupName()).length}件）</button>` : ""}<button data-a="rename">株式会社・有限会社を直す</button></div>`}<input id="s" class="search" type="search" placeholder="${group===null?KINDS[mode].who+"名・工事件名で検索":"工事件名で検索"}" value="${esc(search)}"><div id="rows"></div>`;
   drawRows();
 }
 const estRow = e => `
@@ -628,7 +635,7 @@ const itemForm = it => `
       <div class="amt">¥${yen(amount(it))}</div>
       <button class="x" data-a="rm" aria-label="行を削除">✕</button>
       <input class="memo" data-f="m" value="${esc(it.m)}" placeholder="備考">
-      <div class="act">${isOrder(kindOf(cur)) ? `<button type="button" class="msv" data-a="vpfrom">☆ 単価一覧に登録</button>` : `<button type="button" class="msv" data-a="mfrom">☆ この内容をマスターに登録</button>`}<button type="button" class="p ok" data-a="rowok">✓ 決定（次の行へ）</button></div>
+      <div class="act">${isOrder(kindOf(cur)) ? `<button type="button" class="msv" data-a="vpfrom">☆ 単価表に登録</button>` : `<button type="button" class="msv" data-a="mfrom">☆ この内容をマスターに登録</button>`}<button type="button" class="p ok" data-a="rowok">✓ 決定（次の行へ）</button></div>
     </div>`;
 function sectionHtml(cat){
   const open = openCats.has(cat.name);
@@ -640,7 +647,7 @@ function sectionHtml(cat){
     ${open ? `<div class="sb">
       <div class="tr th"><span>名称</span><span>数量</span><span>単価</span><span>金額</span><span></span></div>
       ${cat.items.map(it => `<div class="tr${it.id===openItem ? " on" : ""}" data-a="row" data-row="${esc(it.id)}">${cells(it)}</div>${it.id===openItem ? itemForm(it) : ""}`).join("")}
-      ${isOrder(kindOf(cur)) ? `<button class="p vpb" data-a="vpick" data-cat="${cat.name}">¥ ${esc(cur.client || "発注先")}の単価一覧から選ぶ（${vpOf(cur.client).length}件）</button>` : ""}
+      ${isOrder(kindOf(cur)) ? `<button class="p vpb" data-a="vpick" data-cat="${cat.name}">¥ ${esc(cur.client || "発注先")}の単価表から選ぶ（${vpOf(cur.client).length}件）</button>` : ""}
       <div class="sf"><button class="p mm" data-a="mmulti" data-cat="${cat.name}">✓ マスターから選ぶ</button><button class="p" data-a="newrow" data-cat="${cat.name}">＋ 行を記入</button><button data-a="add" data-cat="${cat.name}">一覧から追加</button></div>
       ${kindOf(cur)==="est" ? `<label>工事の説明（見積書の2ページ目に表示）<input data-note="${cat.name}" value="${esc(cat.note)}"></label>` : ""}
       <button type="button" class="p secok" data-a="secok" data-cat="${cat.name}">✓ 確定</button>
@@ -1318,6 +1325,7 @@ document.addEventListener("click", async ev => {
   else if(a==="vpdel"){ const box = vpBox(vpv.name), m = box.items.find(x => x.id===b.dataset.id); confirmBox(`「${m.n}」を単価一覧から削除しますか？`, () => { box.items = box.items.filter(x => x !== m); saveVP(); openVP(vpv.name); }); }
   else if(a==="vpload"){ const f = $("#vpfile"); f.value = ""; f.click(); }
   else if(a==="vplinkform") openVPLink();
+  else if(a==="vpmk"){ vpv.mk = b.dataset.mk; drawVP(); $("#vpl").scrollTop = 0; }
   else if(a==="vplinkgo"){ loadVPLink($("#vplink").value).then(() => { if(vpv) openVP(vpv.name); }); }
   else if(a==="vpupd") loadVPLink(vpLink);
   else if(a==="vpfrom"){ const it = cur.items.find(x => x.id===b.closest("[data-i]").dataset.i); vpFromRow(it); }
@@ -1586,15 +1594,26 @@ function pickMaster(id){
   if(m.u!=="式") document.querySelector(`.item[data-i="${it.id}"] input[data-f="q"]`)?.focus();
 }
 
+/* ---- 業者ごとの単価表(メーカー別) ---- */
+const MAKERS = [["アイカ",/アイカ|オルティノ|aica|aic(?![a-z])/i],["八潮建材",/八潮/],["桐井製作所",/桐井/],["吉野石膏",/吉野石膏|タイガー/],["チヨダウーテ",/チヨダ/],
+  ["ニチアス",/ニチアス|オメガフロア|アスラックス/],["フクビ化学",/フクビ/],["共同カイテック",/共同カイテック/],["東リ",/東リ/],["サンゲツ",/サンゲツ/],["リリカラ",/リリカラ/],
+  ["シンコール",/シンコール/],["タジマ",/タジマ/],["タチカワ",/タチカワ/],["大建工業",/大建|daiken/i],
+  ["パナソニック",/パナソニック|panasonic/i],["LIXIL",/lixil|リクシル/i],["YKK AP",/ykk/i],["神谷コーポレーション",/神谷/],["ベスト",/ベスト(?!ール)/],
+  ["スガツネ",/スガツネ|lamp/i],["美和ロック",/美和|miwa/i],["ゴール",/ゴール/],["小松ウオール",/小松ウオール|小松ウォール/],["コマニー",/コマニー/],
+  ["パラマウント硝子",/パラマウント/],["長谷川工業",/長谷川/],["エービーシー商会",/エービーシー|abc商会|ハンディフォーム|ハンディクリーナー|インターライン/i],["日本ペイント",/日本ペイント|日ペ/],
+  ["関西ペイント",/関西ペイント|関ペ/],["エスケー化研",/エスケー|sk化研/i],["セメダイン",/セメダイン/],["コニシ",/コニシ|ボンド/],["サンダム",/サンダム/],
+  ["ノダ",/ノダ/],["永大産業",/永大/],["ウッドワン",/ウッドワン/],["TOTO",/toto/i],["三協アルミ",/三協/]];
+const makerOf = m => m.mk || (MAKERS.find(([, r]) => r.test((m.k||"")+" "+(m.n||""))) || ["その他"])[0];
 /* ---- 業者ごとの単価一覧 ---- */
 let vpv = null; /* {name, cat:選んで入れる工事 or null, word} */
 const vpMeta = m => [m.d ? m.d.replace(/-/g, ".") : "", m.site, m.cnt > 1 ? `${m.cnt}回${m.lo !== m.hi ? `（¥${yen(m.lo)}〜¥${yen(m.hi)}）` : ""}` : "", m.own ? "手入力" : ""].filter(Boolean).join("　");
 const vpPrice = m => `<span class="vpp">${m.p ? "¥"+yen(m.p) : "単価なし"}<small>/${esc(m.u || "式")}${m.l ? `　上代¥${yen(m.l)}` : ""}</small></span>`;
 function openVP(name, cat){
-  vpv = {name, cat:cat || null, word:""};
-  $("#box").innerHTML = `<div class="h"><b style="flex:1">${esc(name)}の単価一覧</b><button data-a="close">閉じる</button></div>
+  vpv = {name, cat:cat || null, word:"", mk:""};
+  $("#box").innerHTML = `<div class="h"><b style="flex:1">${esc(name)}の単価表</b><button data-a="close">閉じる</button></div>
     <div style="padding:10px 12px 0"><input id="vps" class="search" type="search" placeholder="品名・品番で検索" style="margin:0"></div>
-    ${cat ? "" : `<div class="vptools"><button class="p" data-a="vpnew">＋ 単価を追加</button>${vpLink ? `<button data-a="vpupd">⟳ 最新に更新</button>` : ""}<button data-a="vplinkform">Dropboxから読み込む</button></div>`}
+    <div class="vpmk" id="vpmk"></div>
+    ${cat ? "" : `<div class="vptools"><button class="p" data-a="vpnew">＋ 単価を追加</button></div>`}
     <div class="b" id="vpl"></div>
     ${cat ? `<div style="padding:10px 12px"><button class="p" id="mput" data-a="vput" style="width:100%" disabled>入れる項目にチェックしてください</button></div>` : ""}`;
   $("#modal").classList.add("on");
@@ -1602,14 +1621,23 @@ function openVP(name, cat){
 }
 function drawVP(){
   const w = vpv.word.normalize("NFKC").toLowerCase();
-  const rows = vpOf(vpv.name).filter(m => !w || (m.n+" "+m.k+" "+(m.site||"")).normalize("NFKC").toLowerCase().includes(w));
-  const empty = `<p class="muted">${vpOf(vpv.name).length ? "見つかりません。" : "この業者の単価はまだありません。<br>業者の画面の「¥ 単価一覧」から追加するか、発注書の行で「☆ 単価一覧に登録」を押すと入ります。"}</p>`;
+  const all = vpOf(vpv.name), cnt = {};
+  all.forEach(m => { const k = makerOf(m); cnt[k] = (cnt[k]||0) + 1; });
+  const mks = Object.keys(cnt).sort((a, b) => (a==="その他") - (b==="その他") || cnt[b] - cnt[a]);
+  if(vpv.mk && !cnt[vpv.mk]) vpv.mk = "";
+  $("#vpmk").innerHTML = mks.length > 1 ? [`<button data-a="vpmk" data-mk="" class="${vpv.mk ? "" : "on"}">すべて<small>${all.length}</small></button>`,
+    ...mks.map(k => `<button data-a="vpmk" data-mk="${esc(k)}" class="${vpv.mk===k ? "on" : ""}">${esc(k)}<small>${cnt[k]}</small></button>`)].join("") : "";
+  const rows = all.filter(m => (!vpv.mk || makerOf(m)===vpv.mk) && (!w || (m.n+" "+m.k+" "+(m.site||"")+" "+makerOf(m)).normalize("NFKC").toLowerCase().includes(w)));
+  /* メーカーごとにまとめ、見出しを付ける */
+  const byMk = mk => rows.filter(m => makerOf(m)===mk);
+  const group = row => mks.map(k => { const r = byMk(k); return r.length ? (mks.length > 1 && !vpv.mk ? `<div class="vph">${esc(k)}<small>${r.length}件</small></div>` : "") + r.map(row).join("") : ""; }).join("");
+  const empty = `<p class="muted">${vpOf(vpv.name).length ? "見つかりません。" : "この業者の単価はまだありません。<br>業者の画面の「¥ 単価一覧」から追加するか、発注書の行で「☆ 単価表に登録」を押すと入ります。"}</p>`;
   if(vpv.cat){
     const has = m => cur.items.some(i => i.c===vpv.cat && i.n===m.n && (i.k||"")===(m.k||""));
-    $("#vpl").innerHTML = rows.map(m => `<label class="ck"><input type="checkbox" value="${esc(m.id)}"><span class="cn">${esc(m.n)}${has(m) ? "<em>入力済み</em>" : ""}${m.k ? `<br><span class="tag">${esc(m.k)}</span>` : ""}<span class="vpsub">${esc(vpMeta(m))}</span></span>${vpPrice(m)}</label>`).join("") || empty;
+    $("#vpl").innerHTML = group(m => `<label class="ck"><input type="checkbox" value="${esc(m.id)}"><span class="cn">${esc(m.n)}${has(m) ? "<em>入力済み</em>" : ""}${m.k ? `<br><span class="tag">${esc(m.k)}</span>` : ""}<span class="vpsub">${esc(vpMeta(m))}</span></span>${vpPrice(m)}</label>`) || empty;
     countChecks();
   } else {
-    $("#vpl").innerHTML = rows.map(m => `<button class="vprow" data-a="vpedit" data-id="${esc(m.id)}"><span class="cn">${esc(m.n)}${m.k ? `<br><span class="tag">${esc(m.k)}</span>` : ""}<span class="vpsub">${esc(vpMeta(m))}</span></span>${vpPrice(m)}</button>`).join("") || empty;
+    $("#vpl").innerHTML = group(m => `<button class="vprow" data-a="vpedit" data-id="${esc(m.id)}"><span class="cn">${esc(m.n)}${m.k ? `<br><span class="tag">${esc(m.k)}</span>` : ""}<span class="vpsub">${esc(vpMeta(m))}</span></span>${vpPrice(m)}</button>`) || empty;
   }
 }
 function putVP(){
@@ -1627,9 +1655,11 @@ function vpBox(name){
   return vprices[k];
 }
 function openVPForm(id){
-  const m = vpOf(vpv.name).find(x => x.id===id) || {n:"", k:"", u:"", p:""};
+  const m = vpOf(vpv.name).find(x => x.id===id) || {n:"", k:"", u:"", p:"", mk:vpv.mk};
+  const mk = id ? makerOf(m) : (vpv.mk || "");
   $("#box").innerHTML = `<div class="h"><b style="flex:1">${id ? "単価を直す" : "単価を追加"}</b><button data-a="vpback">戻る</button></div>
     <div class="b">
+      <label>メーカー<input id="vmk" value="${esc(mk==="その他" ? "" : mk)}" list="vmkl" placeholder="例: 八潮建材"><datalist id="vmkl">${MAKERS.map(([k]) => `<option value="${esc(k)}">`).join("")}</datalist></label>
       <label>品名<input id="vn" value="${esc(m.n)}" placeholder="例: 石膏ボード 12.5"></label>
       <label>規格・品番<input id="vk" value="${esc(m.k)}" placeholder="例: 910×1820 吉野石膏"></label>
       <div style="display:flex;gap:8px"><label style="flex:1">単位<input id="vu" value="${esc(m.u)}" placeholder="枚"></label><label style="flex:1">単価（税抜）<input id="vp" class="num" inputmode="numeric" value="${esc(m.p || "")}"></label></div>
@@ -1642,7 +1672,7 @@ function openVPForm(id){
 function saveVPForm(id){
   const n = $("#vn").value.trim(), p = Number(String($("#vp").value).replace(/[^\d.]/g, "")) || 0;
   if(!n) return toast("品名を入れてください。");
-  const box = vpBox(vpv.name), rec = {n, k:$("#vk").value.trim(), u:$("#vu").value.trim() || "式", p, d:new Date().toISOString().slice(0,10), own:true};
+  const box = vpBox(vpv.name), rec = {n, k:$("#vk").value.trim(), u:$("#vu").value.trim() || "式", p, mk:$("#vmk").value.trim(), d:new Date().toISOString().slice(0,10), own:true};
   const m = id && box.items.find(x => x.id===id);
   if(m) Object.assign(m, rec, {cnt:1, lo:p, hi:p});
   else box.items.unshift({id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), ...rec, site:"", cnt:1, lo:p, hi:p});
@@ -1655,7 +1685,7 @@ function vpFromRow(it){
   const rec = {p, d:new Date().toISOString().slice(0,10), site:cur.title || "", own:true};
   if(m) Object.assign(m, rec, {cnt:(m.cnt||1)+1, lo:Math.min(m.lo ?? p, p), hi:Math.max(m.hi ?? p, p)});
   else box.items.unshift({id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), n:it.n, k:it.k||"", u:it.u||"式", ...rec, cnt:1, lo:p, hi:p});
-  saveVP(); redraw(); toast(`「${it.n}」を${cur.client || "発注先"}の単価一覧に登録しました`);
+  saveVP(); redraw(); toast(`「${it.n}」を${cur.client || "発注先"}の単価表に登録しました`);
 }
 /* Dropboxなどに置いた単価一覧ファイル(業者別単価一覧.json)を読み込む。手で入れた単価は残す */
 let vpLink = (() => { try { return localStorage.getItem("onso-vplink") || ""; } catch { return ""; } })();
