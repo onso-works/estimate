@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <script>
 (function(){
-  var V = "ad9d07a2f115";
+  var V = "ec66e21a00e7";
   function check(){
     fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
       var m = t.match(/var V = "([0-9a-f]{12})"/);
@@ -172,6 +172,10 @@ button.trade{color:var(--acc);font-weight:700;font-size:14px;padding:6px 8px;whi
 .vprow .cn,.ck .cn{line-height:1.45}
 .vpp{flex:none;text-align:right;font-size:14px;font-weight:700}
 .vpp small,.vpsub{display:block;font-size:11px;font-weight:400;color:var(--mute)}
+.vptab{display:flex;margin:10px 12px 0;border:1px solid rgba(255,255,255,.25);border-radius:10px;overflow:hidden;flex:none}
+.vptab button{flex:1;border:0;border-radius:0;min-height:42px;font-size:15px}
+.vptab button.on{background:#4fd1b5;color:#0b2033;font-weight:700}
+.vptab small{margin-left:4px;opacity:.75}
 .vpmk{display:flex;flex:none;gap:6px;overflow-x:auto;overflow-y:hidden;padding:10px 12px 2px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .vpmk::-webkit-scrollbar{display:none}
 .vpmk button{flex:none;min-height:36px;padding:0 12px;border-radius:18px;font-size:14px;white-space:nowrap}
@@ -525,7 +529,7 @@ function renderList(){
   $("#top").innerHTML = group===null
     ? `<button class="gear" data-a="gear" aria-label="設定（マスター登録）">⚙</button><span data-a="start" style="display:flex;cursor:pointer">${LOGO}</span><div class="brand"><b>帳票管理</b><span>オンソー有限会社</span></div><button class="new" data-a="addclient" ${ready?"":"disabled"}>＋ ${KINDS[mode].who}を追加</button>`
     : `<button data-a="home">‹ ${KINDS[mode].who}</button><h1>${esc(groupName())}</h1><button class="p new" data-a="new" ${ready?"":"disabled"}>＋ 新規作成</button>`;
-  $("#main").innerHTML = `${kindTabs()}${group===null ? "" : `<div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px">${isOrder(mode) ? `<button class="p" data-a="vplist">¥ 単価表（${vpOf(groupName()).length}件）</button>` : ""}<button data-a="rename">株式会社・有限会社を直す</button></div>`}<input id="s" class="search" type="search" placeholder="${group===null?KINDS[mode].who+"名・工事件名で検索":"工事件名で検索"}" value="${esc(search)}"><div id="rows"></div>`;
+  $("#main").innerHTML = `${kindTabs()}${group===null ? "" : `<div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px">${isOrder(mode) ? `<button class="p" data-a="vplist">¥ 単価表（${stdOf(groupName()).length + vpOf(groupName()).length}件）</button>` : ""}<button data-a="rename">株式会社・有限会社を直す</button></div>`}<input id="s" class="search" type="search" placeholder="${group===null?KINDS[mode].who+"名・工事件名で検索":"工事件名で検索"}" value="${esc(search)}"><div id="rows"></div>`;
   drawRows();
 }
 const estRow = e => `
@@ -647,7 +651,7 @@ function sectionHtml(cat){
     ${open ? `<div class="sb">
       <div class="tr th"><span>名称</span><span>数量</span><span>単価</span><span>金額</span><span></span></div>
       ${cat.items.map(it => `<div class="tr${it.id===openItem ? " on" : ""}" data-a="row" data-row="${esc(it.id)}">${cells(it)}</div>${it.id===openItem ? itemForm(it) : ""}`).join("")}
-      ${isOrder(kindOf(cur)) ? `<button class="p vpb" data-a="vpick" data-cat="${cat.name}">¥ ${esc(cur.client || "発注先")}の単価表から選ぶ（${vpOf(cur.client).length}件）</button>` : ""}
+      ${isOrder(kindOf(cur)) ? `<button class="p vpb" data-a="vpick" data-cat="${cat.name}">¥ ${esc(cur.client || "発注先")}の単価表から選ぶ（${stdOf(cur.client).length + vpOf(cur.client).length}件）</button>` : ""}
       <div class="sf"><button class="p mm" data-a="mmulti" data-cat="${cat.name}">✓ マスターから選ぶ</button><button class="p" data-a="newrow" data-cat="${cat.name}">＋ 行を記入</button><button data-a="add" data-cat="${cat.name}">一覧から追加</button></div>
       ${kindOf(cur)==="est" ? `<label>工事の説明（見積書の2ページ目に表示）<input data-note="${cat.name}" value="${esc(cat.note)}"></label>` : ""}
       <button type="button" class="p secok" data-a="secok" data-cat="${cat.name}">✓ 確定</button>
@@ -1320,9 +1324,12 @@ document.addEventListener("click", async ev => {
   else if(a==="vput") putVP();
   else if(a==="vpnew") openVPForm(null);
   else if(a==="vpedit") openVPForm(b.dataset.id);
-  else if(a==="vpback") openVP(vpv.name);
+  else if(a==="vpback") openVP(vpv.name, null, vpv.tab);
+  else if(a==="vptab") openVP(vpv.name, vpv.cat, b.dataset.t);
+  else if(a==="vprate") setVPRate();
+  else if(a==="vpratesave"){ const v = Number(String($("#vrate").value).replace(/[^\d.]/g, "")) || 0; vpBox(vpv.name).rate = v; saveVP(); openVP(vpv.name, null, "std"); toast(v ? "掛け率を" + v + "%にしました" : "掛け率を消しました"); }
   else if(a==="vpsave") saveVPForm(b.dataset.id);
-  else if(a==="vpdel"){ const box = vpBox(vpv.name), m = box.items.find(x => x.id===b.dataset.id); confirmBox(`「${m.n}」を単価一覧から削除しますか？`, () => { box.items = box.items.filter(x => x !== m); saveVP(); openVP(vpv.name); }); }
+  else if(a==="vpdel"){ const box = vpBox(vpv.name), key = vpv.tab==="std" ? "std" : "items", t = vpv.tab, m = box[key].find(x => x.id===b.dataset.id); confirmBox("「" + m.n + "」を単価表から削除しますか？", () => { box[key] = box[key].filter(x => x !== m); saveVP(); openVP(vpv.name, null, t); }); }
   else if(a==="vpload"){ const f = $("#vpfile"); f.value = ""; f.click(); }
   else if(a==="vplinkform") openVPLink();
   else if(a==="vpmk"){ vpv.mk = b.dataset.mk; drawVP(); $("#vpl").scrollTop = 0; }
@@ -1604,16 +1611,29 @@ const MAKERS = [["アイカ",/アイカ|オルティノ|aica|aic(?![a-z])/i],["�
   ["関西ペイント",/関西ペイント|関ペ/],["エスケー化研",/エスケー|sk化研/i],["セメダイン",/セメダイン/],["コニシ",/コニシ|ボンド/],["サンダム",/サンダム/],
   ["ノダ",/ノダ/],["永大産業",/永大/],["ウッドワン",/ウッドワン/],["TOTO",/toto/i],["三協アルミ",/三協/]];
 const makerOf = m => m.mk || (MAKERS.find(([, r]) => r.test((m.k||"")+" "+(m.n||""))) || ["その他"])[0];
-/* ---- 業者ごとの単価一覧 ---- */
-let vpv = null; /* {name, cat:選んで入れる工事 or null, word} */
-const vpMeta = m => [m.d ? m.d.replace(/-/g, ".") : "", m.site, m.cnt > 1 ? `${m.cnt}回${m.lo !== m.hi ? `（¥${yen(m.lo)}〜¥${yen(m.hi)}）` : ""}` : "", m.own ? "手入力" : ""].filter(Boolean).join("　");
-const vpPrice = m => `<span class="vpp">${m.p ? "¥"+yen(m.p) : "単価なし"}<small>/${esc(m.u || "式")}${m.l ? `　上代¥${yen(m.l)}` : ""}</small></span>`;
-function openVP(name, cat){
-  vpv = {name, cat:cat || null, word:"", mk:""};
+/* ---- 材料屋ごとの単価表 ----
+   いつもの品(std): メーカーの定番品。上代×掛け率で仕入れ値を出す(仕入れ値を直接入れたらそちらを使う)
+   過去の見積(items): Dropboxの見積から取り込んだ単価 */
+let vpv = null; /* {name, cat:選んで入れる工事 or null, word, mk, tab:"std"|"past"} */
+const stdOf = name => (vprices[norm(name)] || {}).std || [];
+const rateOf = name => (vprices[norm(name)] || {}).rate || 0;
+const stdPrice = (m, name) => m.p || (m.l && rateOf(name) ? Math.round(m.l * rateOf(name) / 100) : 0);
+const vpArr = () => vpv.tab==="std" ? stdOf(vpv.name).map(m => ({...m, p:stdPrice(m, vpv.name), calc:!m.p && !!m.l && rateOf(vpv.name) > 0})) : vpOf(vpv.name);
+const vpMeta = m => vpv && vpv.tab==="std"
+  ? [m.l ? `上代¥${yen(m.l)}${m.calc ? `×${rateOf(vpv.name)}%` : m.p ? "" : "（掛け率が未設定）"}` : "上代なし", m.p && !m.calc ? "仕入れ値を入力" : ""].filter(Boolean).join("　")
+  : [m.d ? m.d.replace(/-/g, ".") : "", m.site, m.cnt > 1 ? `${m.cnt}回${m.lo !== m.hi ? `（¥${yen(m.lo)}〜¥${yen(m.hi)}）` : ""}` : "", m.own ? "手入力" : ""].filter(Boolean).join("　");
+const vpPrice = m => `<span class="vpp">${m.p ? "¥"+yen(m.p) : "単価なし"}<small>/${esc(m.u || "式")}${m.l && !(vpv && vpv.tab==="std") ? `　上代¥${yen(m.l)}` : ""}</small></span>`;
+function openVP(name, cat, tab){
+  const t = tab || (stdOf(name).length || !vpOf(name).length ? "std" : "past");
+  vpv = {name, cat:cat || null, word:"", mk:"", tab:t};
+  const r = rateOf(name);
   $("#box").innerHTML = `<div class="h"><b style="flex:1">${esc(name)}の単価表</b><button data-a="close">閉じる</button></div>
+    <div class="vptab"><button data-a="vptab" data-t="std" class="${t==="std" ? "on" : ""}">いつもの品<small>${stdOf(name).length}</small></button><button data-a="vptab" data-t="past" class="${t==="past" ? "on" : ""}">過去の見積<small>${vpOf(name).length}</small></button></div>
     <div style="padding:10px 12px 0"><input id="vps" class="search" type="search" placeholder="品名・品番で検索" style="margin:0"></div>
     <div class="vpmk" id="vpmk"></div>
-    ${cat ? "" : `<div class="vptools"><button class="p" data-a="vpnew">＋ 単価を追加</button></div>`}
+    ${cat ? "" : t==="std"
+      ? `<div class="vptools"><button class="p" data-a="vpnew">＋ 品目を追加</button><button data-a="vprate">掛け率 ${r ? r+"%" : "未設定"}</button></div>`
+      : `<div class="vptools"><button class="p" data-a="vpnew">＋ 単価を追加</button></div>`}
     <div class="b" id="vpl"></div>
     ${cat ? `<div style="padding:10px 12px"><button class="p" id="mput" data-a="vput" style="width:100%" disabled>入れる項目にチェックしてください</button></div>` : ""}`;
   $("#modal").classList.add("on");
@@ -1621,9 +1641,9 @@ function openVP(name, cat){
 }
 function drawVP(){
   const w = vpv.word.normalize("NFKC").toLowerCase();
-  const all = vpOf(vpv.name), cnt = {};
+  const all = vpArr(), cnt = {};
   all.forEach(m => { const k = makerOf(m); cnt[k] = (cnt[k]||0) + 1; });
-  const mks = Object.keys(cnt).sort((a, b) => (a==="その他") - (b==="その他") || cnt[b] - cnt[a]);
+  const mks = Object.keys(cnt).sort((a, b) => (a==="その他") - (b==="その他") || (vpv.tab==="std" ? 0 : cnt[b] - cnt[a]));
   if(vpv.mk && !cnt[vpv.mk]) vpv.mk = "";
   $("#vpmk").innerHTML = mks.length > 1 ? [`<button data-a="vpmk" data-mk="" class="${vpv.mk ? "" : "on"}">すべて<small>${all.length}</small></button>`,
     ...mks.map(k => `<button data-a="vpmk" data-mk="${esc(k)}" class="${vpv.mk===k ? "on" : ""}">${esc(k)}<small>${cnt[k]}</small></button>`)].join("") : "";
@@ -1631,7 +1651,9 @@ function drawVP(){
   /* メーカーごとにまとめ、見出しを付ける */
   const byMk = mk => rows.filter(m => makerOf(m)===mk);
   const group = row => mks.map(k => { const r = byMk(k); return r.length ? (mks.length > 1 && !vpv.mk ? `<div class="vph">${esc(k)}<small>${r.length}件</small></div>` : "") + r.map(row).join("") : ""; }).join("");
-  const empty = `<p class="muted">${vpOf(vpv.name).length ? "見つかりません。" : "この業者の単価はまだありません。<br>業者の画面の「¥ 単価一覧」から追加するか、発注書の行で「☆ 単価表に登録」を押すと入ります。"}</p>`;
+  const empty = `<p class="muted">${all.length ? "見つかりません。" : vpv.tab==="std"
+    ? "いつも頼む品はまだありません。<br>「＋ 品目を追加」で、メーカー・品名・規格・上代を入れてください。"
+    : "過去の見積の単価はありません。"}</p>`;
   if(vpv.cat){
     const has = m => cur.items.some(i => i.c===vpv.cat && i.n===m.n && (i.k||"")===(m.k||""));
     $("#vpl").innerHTML = group(m => `<label class="ck"><input type="checkbox" value="${esc(m.id)}"><span class="cn">${esc(m.n)}${has(m) ? "<em>入力済み</em>" : ""}${m.k ? `<br><span class="tag">${esc(m.k)}</span>` : ""}<span class="vpsub">${esc(vpMeta(m))}</span></span>${vpPrice(m)}</label>`) || empty;
@@ -1642,41 +1664,62 @@ function drawVP(){
 }
 function putVP(){
   const ids = new Set([...document.querySelectorAll(".ck input:checked")].map(e => e.value));
-  const add = vpOf(vpv.name).filter(m => ids.has(m.id)), c = vpv.cat;
+  const add = vpArr().filter(m => ids.has(m.id)), c = vpv.cat;
   if(!add.length) return;
   cur.items = cur.items.filter(i => !(i.c===c && isBlank(i)));
-  add.forEach(m => cur.items.push({id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), c, n:m.n, k:m.k||"", u:m.u||"式", q:m.u==="式"?"1":"", p:m.p ? String(m.p) : "", m:""}));
+  add.forEach(m => cur.items.push({id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), c, n:m.n, k:[makerOf(m)==="その他" ? "" : makerOf(m), m.k].filter(Boolean).join(" ").replace(/^(\S+) \1/, "$1"), u:m.u||"式", q:m.u==="式"?"1":"", p:m.p ? String(m.p) : "", m:""}));
   openCats.add(c); openItem = null; touch(); $("#modal").classList.remove("on"); redraw();
   toast(`${add.length}件を入れました${add.some(m => m.u!=="式") ? "。行を押して数量を入れてください" : ""}`);
 }
 function vpBox(name){
   const k = norm(name);
   if(!vprices[k]) vprices[k] = {name, items:[]};
+  if(!vprices[k].std) vprices[k].std = [];
   return vprices[k];
 }
 function openVPForm(id){
-  const m = vpOf(vpv.name).find(x => x.id===id) || {n:"", k:"", u:"", p:"", mk:vpv.mk};
+  const std = vpv.tab==="std";
+  const m = (std ? stdOf(vpv.name) : vpOf(vpv.name)).find(x => x.id===id) || {n:"", k:"", u:"", p:"", l:"", mk:vpv.mk};
   const mk = id ? makerOf(m) : (vpv.mk || "");
-  $("#box").innerHTML = `<div class="h"><b style="flex:1">${id ? "単価を直す" : "単価を追加"}</b><button data-a="vpback">戻る</button></div>
+  $("#box").innerHTML = `<div class="h"><b style="flex:1">${id ? "直す" : std ? "品目を追加" : "単価を追加"}</b><button data-a="vpback">戻る</button></div>
     <div class="b">
       <label>メーカー<input id="vmk" value="${esc(mk==="その他" ? "" : mk)}" list="vmkl" placeholder="例: 八潮建材"><datalist id="vmkl">${MAKERS.map(([k]) => `<option value="${esc(k)}">`).join("")}</datalist></label>
       <label>品名<input id="vn" value="${esc(m.n)}" placeholder="例: 石膏ボード 12.5"></label>
-      <label>規格・品番<input id="vk" value="${esc(m.k)}" placeholder="例: 910×1820 吉野石膏"></label>
-      <div style="display:flex;gap:8px"><label style="flex:1">単位<input id="vu" value="${esc(m.u)}" placeholder="枚"></label><label style="flex:1">単価（税抜）<input id="vp" class="num" inputmode="numeric" value="${esc(m.p || "")}"></label></div>
-      ${id && m.d ? `<p class="muted" style="font-size:12px">もとの見積: ${esc(vpMeta(m))}</p>` : ""}
+      <label>規格・品番<input id="vk" value="${esc(m.k)}" placeholder="例: 910×1820"></label>
+      <div style="display:flex;gap:8px"><label style="flex:1">単位<input id="vu" value="${esc(m.u)}" placeholder="枚"></label>
+        ${std ? `<label style="flex:1">上代（税抜）<input id="vl" class="num" inputmode="numeric" value="${esc(m.l || "")}"></label>` : ""}
+        <label style="flex:1">${std ? "仕入れ値" : "単価（税抜）"}<input id="vp" class="num" inputmode="numeric" value="${esc(m.p || "")}" placeholder="${std ? "上代×掛け率" : ""}"></label></div>
+      ${std ? `<p class="muted" style="font-size:12px;margin:6px 0 0">仕入れ値が空なら、上代×掛け率（${rateOf(vpv.name) ? rateOf(vpv.name)+"%" : "未設定"}）で出します。${m.src ? `<br>上代の出典: ${esc(m.src)}` : ""}</p>` : ""}
+      ${!std && id && m.d ? `<p class="muted" style="font-size:12px">もとの見積: ${esc(vpMeta(m))}</p>` : ""}
       <button class="p" data-a="vpsave" data-id="${esc(id || "")}" style="width:100%;margin-top:12px">保存</button>
-      ${id ? `<button data-a="vpdel" data-id="${esc(id)}" style="width:100%;margin-top:10px;color:#ff8a8a">この単価を削除</button>` : ""}
+      ${id ? `<button data-a="vpdel" data-id="${esc(id)}" style="width:100%;margin-top:10px;color:#ff8a8a">削除</button>` : ""}
     </div>`;
   $("#modal").classList.add("on");
 }
 function saveVPForm(id){
-  const n = $("#vn").value.trim(), p = Number(String($("#vp").value).replace(/[^\d.]/g, "")) || 0;
+  const num = v => Number(String(v).replace(/[^\d.]/g, "")) || 0;
+  const n = $("#vn").value.trim(), p = num($("#vp").value);
   if(!n) return toast("品名を入れてください。");
-  const box = vpBox(vpv.name), rec = {n, k:$("#vk").value.trim(), u:$("#vu").value.trim() || "式", p, mk:$("#vmk").value.trim(), d:new Date().toISOString().slice(0,10), own:true};
+  const box = vpBox(vpv.name), std = vpv.tab==="std";
+  const rec = {n, k:$("#vk").value.trim(), u:$("#vu").value.trim() || (std ? "" : "式"), p, mk:$("#vmk").value.trim(), own:true};
+  if(std){
+    rec.l = num($("#vl").value);
+    const m = id && box.std.find(x => x.id===id);
+    if(m) Object.assign(m, rec); else box.std.push({id:"s"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), ...rec});
+    saveVP(); openVP(vpv.name, null, "std"); return toast(m ? "直しました" : "追加しました");
+  }
+  rec.d = new Date().toISOString().slice(0,10);
   const m = id && box.items.find(x => x.id===id);
   if(m) Object.assign(m, rec, {cnt:1, lo:p, hi:p});
   else box.items.unshift({id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), ...rec, site:"", cnt:1, lo:p, hi:p});
-  saveVP(); openVP(vpv.name); toast(m ? "直しました" : "追加しました");
+  saveVP(); openVP(vpv.name, null, "past"); toast(m ? "直しました" : "追加しました");
+}
+function setVPRate(){
+  $("#box").innerHTML = `<div class="h"><b style="flex:1">掛け率</b><button data-a="vpback">戻る</button></div>
+    <div class="b"><p style="font-size:14px;line-height:1.7;margin-top:0">${esc(vpv.name)}から買うときの、上代に対する割合です。<br>例: 上代の6掛けなら 60</p>
+      <label>掛け率（%）<input id="vrate" class="num" inputmode="decimal" value="${esc(rateOf(vpv.name) || "")}" placeholder="60"></label>
+      <button class="p" data-a="vpratesave" style="width:100%;margin-top:12px">保存</button></div>`;
+  $("#modal").classList.add("on");
 }
 function vpFromRow(it){
   if(!it.n) return toast("先に名称を入力してください。");
