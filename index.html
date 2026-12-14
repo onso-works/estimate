@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <script>
 (function(){
-  var V = "ec66e21a00e7";
+  var V = "3c0cc46b3330";
   function check(){
     fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
       var m = t.match(/var V = "([0-9a-f]{12})"/);
@@ -170,6 +170,19 @@ button.trade{color:var(--acc);font-weight:700;font-size:14px;padding:6px 8px;whi
 .vpb{width:100%;margin-top:8px}
 .vprow{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;white-space:normal;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:11px 2px;color:var(--ink)}
 .vprow .cn,.ck .cn{line-height:1.45}
+.vps2{padding:10px 2px;border-bottom:1px solid var(--line)}
+.vps2 .top{display:flex;align-items:center;gap:8px}
+.vps2 .nm{flex:1;min-width:0;text-align:left;white-space:normal;border:0;background:none;padding:2px 0;color:var(--ink);font-size:15px;line-height:1.4;min-height:0}
+.vps2 .nm .vpsub{margin-top:2px}
+.vpin{flex:none;width:96px;min-height:40px;margin:0;text-align:right;font-size:16px;font-weight:700;padding:0 8px}
+.vpu{flex:none;font-size:12px;color:var(--mute);min-width:22px}
+.vplen{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.vplen::-webkit-scrollbar{display:none}
+.vplen button{flex:none;min-height:34px;padding:0 11px;border-radius:17px;font-size:13px}
+.vplen button.on{background:#4fd1b5;color:#0b2033;border-color:#4fd1b5;font-weight:700}
+.vpone{margin-top:6px;font-size:13px;text-align:right;color:var(--ink)}
+.vpone b{font-size:15px}
+.vpser{margin:10px 0 0;font-size:13px;font-weight:700;color:var(--acc)}
 .vpp{flex:none;text-align:right;font-size:14px;font-weight:700}
 .vpp small,.vpsub{display:block;font-size:11px;font-weight:400;color:var(--mute)}
 .vptab{display:flex;margin:10px 12px 0;border:1px solid rgba(255,255,255,.25);border-radius:10px;overflow:hidden;flex:none}
@@ -1325,6 +1338,7 @@ document.addEventListener("click", async ev => {
   else if(a==="vpnew") openVPForm(null);
   else if(a==="vpedit") openVPForm(b.dataset.id);
   else if(a==="vpback") openVP(vpv.name, null, vpv.tab);
+  else if(a==="vplen"){ ev.preventDefault?.(); const m = stdItem(b.dataset.id); if(m){ m.len = Number(b.dataset.len); saveVP(); const y = $("#vpl").scrollTop; drawVP(); $("#vpl").scrollTop = y; } }
   else if(a==="vptab") openVP(vpv.name, vpv.cat, b.dataset.t);
   else if(a==="vprate") setVPRate();
   else if(a==="vpratesave"){ const v = Number(String($("#vrate").value).replace(/[^\d.]/g, "")) || 0; vpBox(vpv.name).rate = v; saveVP(); openVP(vpv.name, null, "std"); toast(v ? "掛け率を" + v + "%にしました" : "掛け率を消しました"); }
@@ -1366,6 +1380,7 @@ document.addEventListener("click", async ev => {
   }
 });
 document.addEventListener("input", ev => {
+  if(ev.target.classList?.contains("vpin")) vpInput(ev.target);
   const t = ev.target;
   if(t.id==="q") return drawPicks();
   if(t.id==="oq") return drawOptions(t.value);
@@ -1615,12 +1630,17 @@ const makerOf = m => m.mk || (MAKERS.find(([, r]) => r.test((m.k||"")+" "+(m.n||
    いつもの品(std): メーカーの定番品。上代×掛け率で仕入れ値を出す(仕入れ値を直接入れたらそちらを使う)
    過去の見積(items): Dropboxの見積から取り込んだ単価 */
 let vpv = null; /* {name, cat:選んで入れる工事 or null, word, mk, tab:"std"|"past"} */
+const VP_LENS = [2.5, 2.7, 3, 3.3, 3.6, 4, 4.5, 5];
+const isM = m => (m.u||"").trim()==="m";
+const lenOf = m => m.len || 2.5;
+const perPiece = m => m.p ? Math.round(m.p * lenOf(m)) : 0;
+const lenChips = m => `<div class="vplen">${VP_LENS.map(L => `<button data-a="vplen" data-id="${esc(m.id)}" data-len="${L}" class="${lenOf(m)===L ? "on" : ""}">${L.toFixed(1)}m</button>`).join("")}</div>`;
 const stdOf = name => (vprices[norm(name)] || {}).std || [];
 const rateOf = name => (vprices[norm(name)] || {}).rate || 0;
 const stdPrice = (m, name) => m.p || (m.l && rateOf(name) ? Math.round(m.l * rateOf(name) / 100) : 0);
 const vpArr = () => vpv.tab==="std" ? stdOf(vpv.name).map(m => ({...m, p:stdPrice(m, vpv.name), calc:!m.p && !!m.l && rateOf(vpv.name) > 0})) : vpOf(vpv.name);
 const vpMeta = m => vpv && vpv.tab==="std"
-  ? [m.l ? `上代¥${yen(m.l)}${m.calc ? `×${rateOf(vpv.name)}%` : m.p ? "" : "（掛け率が未設定）"}` : "上代なし", m.p && !m.calc ? "仕入れ値を入力" : ""].filter(Boolean).join("　")
+  ? [m.l ? `上代¥${yen(m.l)}${m.calc ? `×${rateOf(vpv.name)}%` : m.p ? "" : "（掛け率が未設定）"}` : ""].filter(Boolean).join("　")
   : [m.d ? m.d.replace(/-/g, ".") : "", m.site, m.cnt > 1 ? `${m.cnt}回${m.lo !== m.hi ? `（¥${yen(m.lo)}〜¥${yen(m.hi)}）` : ""}` : "", m.own ? "手入力" : ""].filter(Boolean).join("　");
 const vpPrice = m => `<span class="vpp">${m.p ? "¥"+yen(m.p) : "単価なし"}<small>/${esc(m.u || "式")}${m.l && !(vpv && vpv.tab==="std") ? `　上代¥${yen(m.l)}` : ""}</small></span>`;
 function openVP(name, cat, tab){
@@ -1650,16 +1670,22 @@ function drawVP(){
   const rows = all.filter(m => (!vpv.mk || makerOf(m)===vpv.mk) && (!w || (m.n+" "+m.k+" "+(m.site||"")+" "+makerOf(m)).normalize("NFKC").toLowerCase().includes(w)));
   /* メーカーごとにまとめ、見出しを付ける */
   const byMk = mk => rows.filter(m => makerOf(m)===mk);
-  const group = row => mks.map(k => { const r = byMk(k); return r.length ? (mks.length > 1 && !vpv.mk ? `<div class="vph">${esc(k)}<small>${r.length}件</small></div>` : "") + r.map(row).join("") : ""; }).join("");
+  /* 同じ品名が2つ以上あればシリーズの見出しにまとめ、行には規格を大きく出す */
+  const series = (r, row) => { const names = [...new Set(r.map(m => m.n))], cnt = n => r.filter(m => m.n===n).length;
+    return names.map(n => cnt(n) > 1 && vpv.tab==="std" ? `<div class="vpser">${esc(n)}</div>` + r.filter(m => m.n===n).map(m => row(m, true)).join("") : r.filter(m => m.n===n).map(m => row(m, false)).join("")).join(""); };
+  const group = row => mks.map(k => { const r = byMk(k); return r.length ? (mks.length > 1 && !vpv.mk ? `<div class="vph">${esc(k)}<small>${r.length}件</small></div>` : "") + series(r, row) : ""; }).join("");
+  const label = (m, sub) => sub ? `${esc(m.k || m.n)}` : `${esc(m.n)}${m.k ? `<br><span class="tag">${esc(m.k)}</span>` : ""}`;
   const empty = `<p class="muted">${all.length ? "見つかりません。" : vpv.tab==="std"
     ? "いつも頼む品はまだありません。<br>「＋ 品目を追加」で、メーカー・品名・規格・上代を入れてください。"
     : "過去の見積の単価はありません。"}</p>`;
   if(vpv.cat){
     const has = m => cur.items.some(i => i.c===vpv.cat && i.n===m.n && (i.k||"")===(m.k||""));
-    $("#vpl").innerHTML = group(m => `<label class="ck"><input type="checkbox" value="${esc(m.id)}"><span class="cn">${esc(m.n)}${has(m) ? "<em>入力済み</em>" : ""}${m.k ? `<br><span class="tag">${esc(m.k)}</span>` : ""}<span class="vpsub">${esc(vpMeta(m))}</span></span>${vpPrice(m)}</label>`) || empty;
+    $("#vpl").innerHTML = group((m, sub) => `<label class="ck"><input type="checkbox" value="${esc(m.id)}"><span class="cn">${label(m, sub)}${has(m) ? "<em>入力済み</em>" : ""}<span class="vpsub">${esc(vpMeta(m))}</span></span>${isM(m) && m.p ? `<span class="vpp">¥${yen(perPiece(m))}<small>/本（${lenOf(m).toFixed(1)}m）</small></span>` : vpPrice(m)}</label>${isM(m) && vpv.tab==="std" ? lenChips(m) : ""}`) || empty;
     countChecks();
   } else {
-    $("#vpl").innerHTML = group(m => `<button class="vprow" data-a="vpedit" data-id="${esc(m.id)}"><span class="cn">${esc(m.n)}${m.k ? `<br><span class="tag">${esc(m.k)}</span>` : ""}<span class="vpsub">${esc(vpMeta(m))}</span></span>${vpPrice(m)}</button>`) || empty;
+    $("#vpl").innerHTML = vpv.tab==="std"
+      ? group((m, sub) => `<div class="vps2"><div class="top"><button class="nm" data-a="vpedit" data-id="${esc(m.id)}">${label(m, sub)}<span class="vpsub">${esc(vpMeta(m))}</span></button><input class="vpin num" data-vpid="${esc(m.id)}" inputmode="decimal" enterkeyhint="done" value="${m.calc ? "" : esc(m.p || "")}" placeholder="${m.calc ? yen(m.p) : "単価"}"><span class="vpu">/${esc(m.u || "式")}</span></div>${isM(m) ? lenChips(m) + `<div class="vpone" data-one="${esc(m.id)}">${m.p ? `1本（${lenOf(m).toFixed(1)}m）<b>¥${yen(perPiece(m))}</b>` : "単価を入れると1本の値段が出ます"}</div>` : ""}</div>`) || empty
+      : group(m => `<button class="vprow" data-a="vpedit" data-id="${esc(m.id)}"><span class="cn">${esc(m.n)}${m.k ? `<br><span class="tag">${esc(m.k)}</span>` : ""}<span class="vpsub">${esc(vpMeta(m))}</span></span>${vpPrice(m)}</button>`) || empty;
   }
 }
 function putVP(){
@@ -1667,7 +1693,8 @@ function putVP(){
   const add = vpArr().filter(m => ids.has(m.id)), c = vpv.cat;
   if(!add.length) return;
   cur.items = cur.items.filter(i => !(i.c===c && isBlank(i)));
-  add.forEach(m => cur.items.push({id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), c, n:m.n, k:[makerOf(m)==="その他" ? "" : makerOf(m), m.k].filter(Boolean).join(" ").replace(/^(\S+) \1/, "$1"), u:m.u||"式", q:m.u==="式"?"1":"", p:m.p ? String(m.p) : "", m:""}));
+  add.forEach(m => { const mm = isM(m), k = [makerOf(m)==="その他" ? "" : makerOf(m), m.k, mm ? "L=" + Math.round(lenOf(m) * 1000) : ""].filter(Boolean).join(" ").replace(/^(\S+) \1/, "$1");
+    cur.items.push({id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), c, n:m.n, k, u:mm ? "本" : (m.u||"式"), q:m.u==="式"?"1":"", p:mm ? (m.p ? String(perPiece(m)) : "") : (m.p ? String(m.p) : ""), m:""}); });
   openCats.add(c); openItem = null; touch(); $("#modal").classList.remove("on"); redraw();
   toast(`${add.length}件を入れました${add.some(m => m.u!=="式") ? "。行を押して数量を入れてください" : ""}`);
 }
@@ -1713,6 +1740,13 @@ function saveVPForm(id){
   if(m) Object.assign(m, rec, {cnt:1, lo:p, hi:p});
   else box.items.unshift({id:"v"+Date.now().toString(36)+Math.random().toString(36).slice(2,5), ...rec, site:"", cnt:1, lo:p, hi:p});
   saveVP(); openVP(vpv.name, null, "past"); toast(m ? "直しました" : "追加しました");
+}
+function stdItem(id){ return vpBox(vpv.name).std.find(x => x.id===id); }
+function vpInput(el){
+  const m = stdItem(el.dataset.vpid); if(!m) return;
+  m.p = Number(String(el.value).replace(/[^\d.]/g, "")) || 0;
+  const one = document.querySelector(`[data-one="${el.dataset.vpid}"]`);
+  if(one){ const v = {...m, p:stdPrice(m, vpv.name)}; one.innerHTML = v.p ? `1本（${lenOf(v).toFixed(1)}m）<b>¥${yen(perPiece(v))}</b>` : "単価を入れると1本の値段が出ます"; }
 }
 function setVPRate(){
   $("#box").innerHTML = `<div class="h"><b style="flex:1">掛け率</b><button data-a="vpback">戻る</button></div>
@@ -1951,6 +1985,7 @@ document.addEventListener("change", ev => {
   const t = ev.target;
   if(t.id==="icat") imp.cat = t.value;
   else if(t.id==="ifile" && t.files[0]) readQuote(t.files[0]);
+  else if(t.classList?.contains("vpin")){ vpInput(t); saveVP(); }
   else if(t.id==="vpfile" && t.files[0]) loadVPFile(t.files[0]);
   else if(t.dataset.ir !== undefined){ imp.rows[+t.dataset.ir].on = t.checked; sumImport(); }
 });
