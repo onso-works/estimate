@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <script>
 (function(){
-  var V = "32e24d683264";
+  var V = "8c6807f45d2d";
   function check(){
     fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
       var m = t.match(/var V = "([0-9a-f]{12})"/);
@@ -231,7 +231,17 @@ label.ck input{flex:none;width:22px;height:22px;margin:0;padding:0;accent-color:
 div:has(>button.mm){flex-wrap:wrap}
 button.mm{flex:1 0 100%}
 .kinds{display:flex;gap:4px;background:#ffffff12;border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:12px}
-.kinds button{flex:1;min-width:0;border:0;background:none;border-radius:9px;padding:9px 0;font-size:14px;color:var(--sub)}
+.kinds button{flex:1;min-width:0;border:0;background:none;border-radius:9px;padding:9px 0;font-size:14px;color:var(--sub);white-space:nowrap;letter-spacing:-.02em}
+@media (max-width:420px){.kinds button{font-size:12.5px}}
+.cost-top{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:4px 0 6px}
+.cost-top div{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.cost-top small{display:block;font-size:12px;color:var(--sub)}
+.cost-top b{display:block;font-size:22px;font-variant-numeric:tabular-nums;text-align:right}
+.cost-top .big{grid-column:1/-1;border-color:#4fd1b5}
+.cost-top .big b{font-size:32px}
+.cost-top .minus b{color:#ff8a80}
+.rate{font-size:13px;font-weight:600;color:#4fd1b5;margin-left:6px}
+.rate.minus{color:#ff8a80}
 .kinds button.on{background:#4fd1b5;color:#08182a;font-weight:700}
 .grid[hidden]{display:none}
 #pages canvas{cursor:zoom-in}
@@ -411,16 +421,22 @@ function calc(e){
 const KINDS = {
   est:{tab:"見積", doc:"見積書", file:"御見積書", list:"見積一覧", who:"元請", date:"見積日"},
   po:{tab:"発注書", doc:"発注書", file:"発注書", list:"発注書一覧", who:"業者", date:"発注日"},
-  inv:{tab:"請求書", doc:"請求書", file:"御請求書", list:"請求書一覧", who:"元請", date:"請求日"}
+  inv:{tab:"請求書", doc:"請求書", file:"御請求書", list:"請求書一覧", who:"元請", date:"請求日"},
+  mat:{tab:"材料発注", doc:"材料発注書", file:"材料発注書", list:"材料発注書一覧", who:"材料屋", date:"発注日"},
+  cost:{tab:"原価", doc:"原価", file:"原価", list:"現場一覧", who:"現場", date:""}
 };
+/* 発注書と材料発注書は、同じ形の「発注」 */
+const isOrder = k => k==="po" || k==="mat";
 let mode = "est";
 const kindOf = e => e?.kind || "est";
 const docs = () => list.filter(e => kindOf(e)===mode);
 /* 発注先(Dropboxの「下請け見積書」にある業者) */
 const VENDORS = window.ONSO.vendors;
-const baseNames = () => mode==="po" ? VENDORS : CLIENTS;
+/* 材料屋は「＋ 材料屋を追加」で増やす */
+const MAT_VENDORS = [];
+const baseNames = () => mode==="po" ? VENDORS : mode==="mat" ? MAT_VENDORS : CLIENTS;
 const shownTotal = e => { const c = calc(e); return kindOf(e)==="est" ? c.total : c.total + c.tax; };
-const kindTabs = () => `<div class="kinds" role="tablist">${["est","po","inv"].map(k => `<button role="tab" aria-selected="${k===mode}" class="${k===mode?"on":""}" data-a="kind" data-k="${k}">${KINDS[k].tab}</button>`).join("")}</div>`;
+const kindTabs = () => `<div class="kinds" role="tablist">${["est","po","mat","inv","cost"].map(k => `<button role="tab" aria-selected="${k===mode}" class="${k===mode?"on":""}" data-a="kind" data-k="${k}">${KINDS[k].tab}</button>`).join("")}</div>`;
 
 /* ---- 画面 ---- */
 function render(){
@@ -476,6 +492,12 @@ function renderStart(){
     <div class="enter"><button class="p" data-a="enter" ${ready?"":"disabled"}>${ready?"元請一覧を開く":"読み込み中…"}</button></div>`;
 }
 function renderList(){
+  if(mode==="cost" && group!==null) return renderCost();
+  if(mode==="cost"){
+    $("#top").innerHTML = `<button class="gear" data-a="gear" aria-label="設定（マスター登録）">⚙</button><span data-a="start" style="display:flex;cursor:pointer">${LOGO}</span><div class="brand"><b>帳票管理</b><span>オンソー有限会社</span></div>`;
+    $("#main").innerHTML = `${kindTabs()}<input id="s" class="search" type="search" placeholder="工事件名・元請名で検索" value="${esc(search)}"><div id="rows"></div>`;
+    return drawCostRows();
+  }
   $("#top").innerHTML = group===null
     ? `<button class="gear" data-a="gear" aria-label="設定（マスター登録）">⚙</button><span data-a="start" style="display:flex;cursor:pointer">${LOGO}</span><div class="brand"><b>帳票管理</b><span>オンソー有限会社</span></div><button class="new" data-a="addclient" ${ready?"":"disabled"}>＋ ${KINDS[mode].who}を追加</button>`
     : `<button data-a="home">‹ ${KINDS[mode].who}</button><h1>${esc(groupName())}</h1><button class="p new" data-a="new" ${ready?"":"disabled"}>＋ 新規作成</button>`;
@@ -491,6 +513,7 @@ const head = (t,n) => `<div class="lh"><span>${t}</span><span>${n}件</span></di
 const none = t => `<p class="muted" style="padding:24px 0;text-align:center">${t}</p>`;
 const newest = a => [...a].sort((x,y)=>y.updated-x.updated);
 function drawRows(){
+  if(mode==="cost") return drawCostRows();
   const q = search.trim().toLowerCase();
   if(group===null){
     const gs = groups().filter(g => !q || g.name.toLowerCase().includes(q));
@@ -521,7 +544,8 @@ const HEAD = [["client","宛名（元請）","株式会社〇〇"],["title","工
 const HEADS = {
   est:HEAD,
   inv:[["client","宛名","株式会社〇〇"],["title","工事件名","〇〇ビル3階 原状回復工事"],["date","請求日",""],["orderNo","注文No.","なければ空欄"]],
-  po:[["client","発注先","会社名"],["title","工事件名","〇〇ビル3階 原状回復工事"],["place","工事場所",""],["date","発注日",""],["period","工期・納期",""],["payment","支払条件",""],["orderNo","発注No.","なければ空欄"]]
+  po:[["client","発注先","会社名"],["title","工事件名","〇〇ビル3階 原状回復工事"],["place","工事場所",""],["date","発注日",""],["period","工期・納期",""],["payment","支払条件",""],["orderNo","発注No.","なければ空欄"],["site","原価の現場",""]],
+  mat:[["client","発注先（材料屋）","会社名"],["title","工事件名","〇〇ビル3階 原状回復工事"],["place","納品場所",""],["date","発注日",""],["period","納品希望日",""],["payment","支払条件",""],["orderNo","発注No.","なければ空欄"],["site","原価の現場",""]]
 };
 const heads = () => HEADS[kindOf(cur)];
 const WORDS = {
@@ -533,8 +557,9 @@ const WORDS = {
 const BASE = {summary:WORDS.summary[0], period:WORDS.period[0], payment:WORDS.payment[0], valid:WORDS.valid[0]};
 let openHead = null; /* 開いている項目 {id:見積, k:項目} */
 const headOpen = k => openHead && openHead.id===cur.id && openHead.k===k;
-const headText = k => k==="date" ? String(cur.date||"").replace(/-/g,"/") : String(cur[k]||"");
+const headText = k => k==="date" ? String(cur.date||"").replace(/-/g,"/") : k==="site" ? (list.find(e => e.id===cur.site)?.title || "") : String(cur[k]||"");
 function headRow([k,label,ph]){
+  if(k==="site") return `<div class="hr"><button class="hl" data-a="sitepick"><span class="lab">${label}</span><span class="val">${esc(headText(k)) || "未選択（見積を選ぶ）"}</span><span class="ar">›</span></button></div>`;
   const on = headOpen(k), input = `<input data-h="${k}" type="${k==="date"?"date":"text"}" value="${esc(cur[k])}" placeholder="${ph}" aria-label="${label}">`;
   return `<div class="hr${on?" on":""}"><button class="hl" data-a="head" data-k="${k}" aria-expanded="${!!on}"><span class="lab">${label}</span><span class="val" data-hv="${k}">${esc(headText(k)) || "未入力"}</span><span class="ar">${on?"▲":"▼"}</span></button>${
     on ? `<div class="hb">${WORDS[k] ? `<span class="wp">${input}<button type="button" class="dd" data-a="word" data-k="${k}" aria-label="${label}を選ぶ">▼</button></span>` : k==="client" ? `<div class="coBox">${input}${coChips()}</div>` : input}</div>` : ""}</div>`;
@@ -549,7 +574,7 @@ function openWords(k){
 const headBox = {};
 function headCard(){
   if(!(cur.id in headBox)) headBox[cur.id] = !cur.title;
-  const on = headBox[cur.id], empty = heads().filter(h => h[0]!=="orderNo" && !headText(h[0])).length;
+  const on = headBox[cur.id], empty = heads().filter(h => h[0]!=="orderNo" && h[0]!=="site" && !headText(h[0])).length;
   return `<div class="card heads"><div class="hr${on?" on":""}"><button class="hl top" data-a="headbox" aria-expanded="${on}"><span class="val"><b>表紙の内容</b><small>${esc(cur.client||"宛名 未入力")}</small></span>${empty ? `<span class="lack">未入力 ${empty}件</span>` : ""}<span class="ar">${on?"▲":"▼"}</span></button></div>${on ? heads().map(headRow).join("") : ""}</div>`;
 }
 function renderEdit(){
@@ -558,11 +583,11 @@ function renderEdit(){
   $("#main").innerHTML = `
   ${headCard()}
   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="p" data-a="add">＋ 項目を追加</button></div>
-  ${kindOf(cur)==="po" ? `<p class="muted" style="margin:8px 2px 0">単価は、業者に支払う金額を入れてください。</p>` : ""}
+  ${kindOf(cur)==="po" ? `<p class="muted" style="margin:8px 2px 0">単価は、業者に支払う金額を入れてください。</p>` : kindOf(cur)==="mat" ? `<p class="muted" style="margin:8px 2px 0">名称に品名、規格に品番・色を入れてください。単価は材料屋の見積単価です（空欄でも発注書は出せます）。</p>` : ""}
   ${c.cats.map(sectionHtml).join("")}
   ${nextSlotHtml(c)}
   <div class="card" style="margin-top:18px">
-    <div class="grid" ${kindOf(cur)==="po" ? "hidden" : ""}>
+    <div class="grid" ${isOrder(kindOf(cur)) ? "hidden" : ""}>
       <label>諸経費（％）<input data-h="rate" inputmode="decimal" value="${esc(cur.rate)}"></label>
       <label>端数調整<select data-h="round">${[[0,"調整しない"],[1000,"1,000円未満を値引き"],[5000,"5,000円未満を値引き"],[10000,"10,000円未満を値引き"]].map(([v,t])=>`<option value="${v}" ${num(cur.round)===v?"selected":""}>${t}</option>`).join("")}</select></label>
     </div>
@@ -705,7 +730,7 @@ function undoRemove(){
 
 function updateSums(){
   const c = calc(cur), k = kindOf(cur);
-  $("#sums").innerHTML = (k==="po" ? [["発注金額（税抜）",c.direct],["消費税（10%）",c.tax]] : [["工事費",c.direct],["諸経費（法定福利費共）",c.overhead],["端数調整お値引き",c.discount]]).map(([t,v])=>`<div class="sum"><span>${t}</span><span>¥${yen(v)}</span></div>`).join("")
+  $("#sums").innerHTML = (isOrder(k) ? [["発注金額（税抜）",c.direct],["消費税（10%）",c.tax]] : [["工事費",c.direct],["諸経費（法定福利費共）",c.overhead],["端数調整お値引き",c.discount]]).map(([t,v])=>`<div class="sum"><span>${t}</span><span>¥${yen(v)}</span></div>`).join("")
     + (k==="est" ? `<div class="sum t"><span>合計（税抜）</span><span>¥${yen(c.total)}</span></div><div class="sum muted"><span>参考：税込</span><span>¥${yen(c.total+c.tax)}</span></div>`
       : k==="inv" ? `<div class="sum"><span>合計（税抜）</span><span>¥${yen(c.total)}</span></div><div class="sum"><span>消費税（10%）</span><span>¥${yen(c.tax)}</span></div><div class="sum t"><span>請求金額（税込）</span><span>¥${yen(c.total+c.tax)}</span></div>`
       : `<div class="sum t"><span>合計（税込）</span><span>¥${yen(c.total+c.tax)}</span></div>`);
@@ -739,7 +764,7 @@ function drawPicks(){
     + `<div class="pick" data-a="free"><span>＋ 一覧にない項目を手入力（${esc(pickCat)}）</span></div>`;
 }
 function addItem(o){
-  cur.items.push({id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), m:"", ...o, ...(kindOf(cur)==="po" ? {p:""} : {})});
+  cur.items.push({id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), m:"", ...o, ...(isOrder(kindOf(cur)) ? {p:""} : {})});
   openCats.add(o.c); touch(); pickCount++;
   toast(`「${o.n || "手入力の項目"}」を追加しました（${pickCount}件）`);
 }
@@ -896,11 +921,11 @@ function billTable(g, y0, count, rows, total){
   if(total!=null){ const cy=y0+hh+body+rh/2; cell(0,cy,"【合　計】",{bold:true}); cell(5,cy,yen(total),{...n,size:19,bold:true}); }
 }
 function billPages(e){
-  const po = kindOf(e)==="po", {c, rows} = billRows(e), FIRST = 12, NEXT = 20, out = [];
+  const po = isOrder(kindOf(e)), mat = kindOf(e)==="mat", {c, rows} = billRows(e), FIRST = 12, NEXT = 20, out = [];
   const {cv,g} = newPage();
   if(e.orderNo) text(g,(po?"発注No. ":"注文No. ")+e.orderNo,40,48,{size:13,font:GOTH});
   g.lineWidth=1.2; g.strokeRect(446,34,231,46);
-  text(g,po?"発 注 書":"請 求 書",W/2,58,{size:30,align:"center"});
+  text(g,mat?"材料発注書":po?"発 注 書":"請 求 書",W/2,58,{size:mat?27:30,align:"center"});
   text(g,"Page. 1",1083,40,{size:11,align:"right",font:NUM});
   text(g,jdate(e.date),1083,68,{size:14,align:"right",font:GOTH});
   /* 左: 宛名 → 金額 → 件名 */
@@ -910,7 +935,7 @@ function billPages(e){
   text(g,"¥"+yen(c.total+c.tax)+".-",596,196,{size:32,bold:true,align:"right",font:NUM,max:380});
   line(g,40,218,600,218,2);
   text(g,`税抜金額 ¥${yen(c.total)}　　消費税（10%） ¥${yen(c.tax)}`,596,238,{size:14,align:"right",font:GOTH,max:550});
-  const info = po ? [["工事件名",e.title],["工事場所",e.place],["工期・納期",e.period],["支払条件",e.payment]] : [["工事件名",e.title]];
+  const info = mat ? [["工事件名",e.title],["納品場所",e.place],["納品希望日",e.period],["支払条件",e.payment]] : po ? [["工事件名",e.title],["工事場所",e.place],["工期・納期",e.period],["支払条件",e.payment]] : [["工事件名",e.title]];
   info.forEach(([k,v],i) => {
     const y = po ? 266+i*20 : 292;
     text(g,k,44,y,{size:po?13:14,font:GOTH});
@@ -929,7 +954,7 @@ function billPages(e){
   out.push(cv);
   for(let i=count;i<rows.length;i+=NEXT){
     const p = newPage();
-    text(p.g,po?"発 注 書（明細）":"請 求 書（明細）",W/2,50,{size:22,align:"center",under:true});
+    text(p.g,mat?"材料発注書（明細）":po?"発 注 書（明細）":"請 求 書（明細）",W/2,50,{size:22,align:"center",under:true});
     text(p.g,"Page. "+(out.length+1),1083,60,{size:12,align:"right",font:NUM});
     billTable(p.g,80,NEXT,rows.slice(i,i+NEXT),i+NEXT>=rows.length ? c.total : null);
     out.push(p.cv);
@@ -937,18 +962,18 @@ function billPages(e){
   return out;
 }
 async function saveBillXlsx(){
-  const e = cur, po = kindOf(e)==="po", {c, rows} = billRows(e), wb = new ExcelJS.Workbook();
+  const e = cur, po = isOrder(kindOf(e)), mat = kindOf(e)==="mat", {c, rows} = billRows(e), wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(KINDS[kindOf(e)].doc,{pageSetup:{paperSize:9,orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0}});
   ws.columns = [{width:34},{width:30},{width:7},{width:11},{width:12},{width:15},{width:18}];
   const add = (v,size,bold) => { const r = ws.addRow(v); r.font = {name:"ＭＳ 明朝",size:size||11,bold:!!bold}; return r; };
-  add([po?"発 注 書":"請 求 書","","","","",jdate(e.date)],20,true);
+  add([mat?"材料発注書":po?"発 注 書":"請 求 書","","","","",jdate(e.date)],20,true);
   add([toName(e.client),"","",COMPANY.name],15,true);
   add([po?"下記の通り発注いたします。":"下記の通りご請求申し上げます。","","",COMPANY.zip+" "+COMPANY.addr]);
   add([(po?"税込発注金額":"税込請求金額")+"　￥"+yen(c.total+c.tax)+".-","","",COMPANY.tel+"　"+COMPANY.fax],15,true);
   add([`合計金額：¥${yen(c.total)}　消費税額10%：¥${yen(c.tax)}`,"","",BANK.no]);
   add(["工事件名："+(e.title||""),"","",po?"":"お振込先　"+BANK.name]);
-  add([po?"工事場所："+(e.place||""):"","","",po?"":BANK.holder]);
-  if(po){ add(["工期・納期："+(e.period||"")]); add(["支払条件："+(e.payment||"")]); }
+  add([po?(mat?"納品場所：":"工事場所：")+(e.place||""):"","","",po?"":BANK.holder]);
+  if(po){ add([(mat?"納品希望日：":"工期・納期：")+(e.period||"")]); add(["支払条件："+(e.payment||"")]); }
   const box = r => { for(let i=1;i<=7;i++) r.getCell(i).border = {top:{style:"thin"},bottom:{style:"thin"},left:{style:"thin"},right:{style:"thin"}}; };
   box(add(["名称","規格","単位","数量","単価","金額","備考"],11,true));
   const toNum = v => v===""||v==null ? null : num(v);
@@ -964,15 +989,15 @@ async function saveBillXlsx(){
 const newId = () => "e"+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const blankDoc = client => {
   const d = {...blank(), id:newId(), client};
-  return mode==="est" ? d : {...d, kind:mode, rate:"0", round:0, period:"", payment:mode==="po"?d.payment:""};
+  return mode==="est" ? d : {...d, kind:mode, rate:"0", round:0, period:"", payment:isOrder(mode)?d.payment:""};
 };
 function startDoc(d){ cur = d; list.push(cur); openItem = null; openCats.clear(); view = "edit"; touch(); $("#modal").classList.remove("on"); render(); scrollTo(0,0); }
 const estimates = () => newest(list.filter(e => kindOf(e)==="est" && e.items.length));
 function openFrom(all){
-  const mine = estimates().filter(e => mode==="po" || all || keyOf(e.client)===group);
+  const mine = estimates().filter(e => isOrder(mode) || all || keyOf(e.client)===group);
   $("#box").innerHTML = `<div class="h"><b style="flex:1">${KINDS[mode].doc}を作る</b><button data-a="close">閉じる</button></div><div class="b">
     <button data-a="blankdoc" style="width:100%;margin-top:12px">何もないところから作る</button>
-    <div class="ohead">見積から作る${mode==="po" ? "（単価は空欄になります）" : ""}</div>
+    <div class="ohead">見積から作る${mode==="po" ? "（単価は空欄になります）" : mode==="mat" ? "（現場をつなぎます。材料はこのあと入れます）" : ""}</div>
     ${mine.map(e => `<div class="orow"><button class="pick" data-a="fromest" data-id="${esc(e.id)}"><span>${esc(e.title||"(工事件名 未入力)")}<br><span class="tag">${esc(e.client)}　${esc(String(e.date).replace(/-/g,"."))}　¥${yen(calc(e).total)}</span></span></button></div>`).join("")
       || `<p class="muted">もとにできる見積がまだありません。</p>`}
     ${mode==="inv" && !all ? `<button data-a="fromall" style="width:100%;margin-top:12px">ほかの元請の見積も表示</button>` : ""}</div>`;
@@ -982,6 +1007,7 @@ let poFrom = null;
 function fromEstimate(id){
   const e = list.find(x => x.id===id); if(!e) return;
   if(mode==="po") return openTrades(e);
+  if(mode==="mat") return startDoc({...blankDoc(groupName()), title:e.title, place:e.place, site:e.id, items:[]});
   const d = JSON.parse(JSON.stringify(e));
   startDoc({...blankDoc(e.client), title:e.title, place:e.place, rate:d.rate, round:d.round, items:d.items});
 }
@@ -996,8 +1022,76 @@ function makePo(){
   const pick = new Set([...document.querySelectorAll(".ck input:checked")].map(x => x.value));
   if(!pick.size) return toast("工事を選んでください。");
   const items = JSON.parse(JSON.stringify(poFrom.items.filter(i => pick.has(i.c)))).map(i => ({...i, p:"", m:""}));
-  startDoc({...blankDoc(groupName()), title:poFrom.title, place:poFrom.place, items});
+  startDoc({...blankDoc(groupName()), title:poFrom.title, place:poFrom.place, site:poFrom.id, items});
   pick.forEach(c => openCats.add(c)); redraw();
+}
+
+/* ---- 原価: 見積(売上)から、その現場の発注書・材料発注書・経費を引いて利益を出す ---- */
+const COST_WORDS = ["自社人工","運搬費","産廃処分費","駐車場代","高速代","ガソリン代","レンタル費","雑材費"];
+const ordersOf = est => list.filter(o => isOrder(kindOf(o)) && (o.site===est.id || (!o.site && o.title && o.title===est.title)));
+function costOf(est){
+  const sales = calc(est).total, orders = ordersOf(est);
+  const sub = orders.filter(o => kindOf(o)==="po"), mat = orders.filter(o => kindOf(o)==="mat");
+  const sum = a => a.reduce((s,o) => s + calc(o).total, 0);
+  const extra = (est.costs||[]).reduce((s,x) => s + num(x.a), 0);
+  const cost = sum(sub) + sum(mat) + extra, profit = sales - cost;
+  return {sales, sub, mat, subSum:sum(sub), matSum:sum(mat), extra, cost, profit, rate: sales ? profit/sales*100 : 0};
+}
+const rateTag = r => `<span class="rate${r.profit<0?" minus":""}">${r.sales ? r.rate.toFixed(1)+"%" : ""}</span>`;
+function drawCostRows(){
+  const q = search.trim().toLowerCase();
+  const rows = estimates().filter(e => !q || (e.title||"").toLowerCase().includes(q) || (e.client||"").toLowerCase().includes(q));
+  $("#rows").innerHTML = head("現場一覧（見積から）", rows.length) + (rows.length ? rows.map(e => { const r = costOf(e); return `
+    <div class="row client" data-a="group" data-key="${esc(e.id)}"><div class="m"><b>${esc(e.title || "(工事件名 未入力)")}</b>
+      <div class="r2"><span class="dt">${esc(e.client||"")}</span><span class="yen">利益 ¥${yen(r.profit)}${rateTag(r)}</span></div>
+      <div class="r2"><span class="dt">見積 ¥${yen(r.sales)}</span><span class="dt">原価 ¥${yen(r.cost)}</span></div></div><span class="go">›</span></div>`; }).join("") : none("見積がまだありません。"));
+}
+function renderCost(){
+  const est = list.find(e => e.id===group);
+  if(!est){ group = null; return renderList(); }
+  const r = costOf(est), orderRow = o => `<div class="row"><div class="m" data-a="open" data-id="${esc(o.id)}"><b>${esc(o.client||"発注先 未入力")}</b>
+      <div class="r2"><span class="dt">${esc(String(o.date).replace(/-/g,"."))}　${KINDS[kindOf(o)].doc}</span><span class="yen">¥${yen(calc(o).total)}<small>税抜</small></span></div></div></div>`;
+  $("#top").innerHTML = `<button data-a="home">‹ 原価</button><h1>${esc(est.title||"(工事件名 未入力)")}</h1>`;
+  $("#main").innerHTML = `${kindTabs()}
+    <div class="cost-top">
+      <div class="big${r.profit<0?" minus":""}"><small>利益（税抜）${rateTag(r)}</small><b>¥${yen(r.profit)}</b></div>
+      <div><small>見積金額（税抜）</small><b>¥${yen(r.sales)}</b></div>
+      <div><small>原価の合計</small><b>¥${yen(r.cost)}</b></div>
+    </div>
+    <div class="lh"><span>下請けへの発注書</span><span>¥${yen(r.subSum)}</span></div>${r.sub.map(orderRow).join("") || none("まだありません。「発注書」タブで、この見積から作るとここに入ります。")}
+    <div class="lh"><span>材料発注書</span><span>¥${yen(r.matSum)}</span></div>${r.mat.map(orderRow).join("") || none("まだありません。「材料発注」タブで、この見積から作るとここに入ります。")}
+    <div class="lh"><span>その他の経費</span><span>¥${yen(r.extra)}</span></div>
+    ${(est.costs||[]).map(x => `<div class="row"><div class="m"><b>${esc(x.n)}</b></div><span class="yen" style="font-size:18px">¥${yen(num(x.a))}</span><button class="more" data-a="costdel" data-id="${esc(x.id)}" aria-label="${esc(x.n)}を削除">✕</button></div>`).join("")}
+    <div style="text-align:right;margin-top:10px"><button class="p" data-a="costadd">＋ 経費を追加</button></div>
+    <p class="muted" style="margin-top:14px">見積金額は諸経費・値引きを含む税抜の金額です。発注書・材料発注書も税抜で引いています。</p>`;
+}
+function saveEst(est){
+  est.updated = Date.now();
+  if(db) db.doc("estimates/"+est.id).set(JSON.parse(JSON.stringify(est))).catch(() => toast("保存できませんでした。通信を確認してください。"));
+  else lsSave();
+}
+function openCostForm(){
+  $("#box").innerHTML = `<div class="h"><b style="flex:1">経費を追加</b><button data-a="close">閉じる</button></div><div class="b" style="display:grid;gap:10px;padding-top:12px">
+    <label>名称<input id="cn" placeholder="自社人工・運搬費など"></label>
+    <div class="chips">${COST_WORDS.map(w => `<button type="button" data-a="costword" data-v="${esc(w)}">${esc(w)}</button>`).join("")}</div>
+    <label>金額（税抜）<input id="ca" inputmode="decimal" placeholder="0"></label>
+    <button class="p" data-a="costsave">追加する</button></div>`;
+  $("#modal").classList.add("on");
+}
+function saveCost(){
+  const n = $("#cn").value.trim(), a = num($("#ca").value);
+  if(!n) return toast("名称を入力してください。");
+  if(!a) return toast("金額を入力してください。");
+  const est = list.find(e => e.id===group);
+  est.costs = [...(est.costs||[]), {id:"c"+Date.now().toString(36), n, a:String(a)}];
+  saveEst(est); $("#modal").classList.remove("on"); render();
+}
+/* 発注書の「原価の現場」を選ぶ */
+function openSitePick(){
+  $("#box").innerHTML = `<div class="h"><b style="flex:1">原価の現場（見積）を選ぶ</b><button data-a="close">閉じる</button></div><div class="b">
+    ${estimates().map(e => `<div class="orow"><button class="pick" data-a="siteset" data-id="${esc(e.id)}"><span>${esc(e.title||"(工事件名 未入力)")}<br><span class="tag">${esc(e.client)}　¥${yen(calc(e).total)}</span></span></button></div>`).join("") || `<p class="muted">見積がまだありません。</p>`}
+    ${cur.site ? `<button data-a="siteset" data-id="" style="width:100%;margin-top:12px">つながりを外す</button>` : ""}</div>`;
+  $("#modal").classList.add("on");
 }
 
 /* ---- 大きく表示。指2本で拡大・縮小、1本で動かす。縦持ちのときは紙を横に回して大きく出す ---- */
@@ -1070,7 +1164,7 @@ function setZoom(k, x, y){
 addEventListener("resize", () => { if(zm) sizeZoom(); });
 
 /* ---- ファイル出力 ---- */
-const fileName = ext => `${((cur.title||KINDS[kindOf(cur)].file)+(kindOf(cur)==="po" && cur.client ? "_"+cur.client : "")).replace(/[\\/:*?"<>|]/g,"_")}_${KINDS[kindOf(cur)].file}_${String(cur.date).replace(/-/g,"")}.${ext}`;
+const fileName = ext => `${((cur.title||KINDS[kindOf(cur)].file)+(isOrder(kindOf(cur)) && cur.client ? "_"+cur.client : "")).replace(/[\\/:*?"<>|]/g,"_")}_${KINDS[kindOf(cur)].file}_${String(cur.date).replace(/-/g,"")}.${ext}`;
 async function saveFile(name, blob){
   if(dl){ await dl.save({filename:name, data:blob}); return; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
@@ -1152,8 +1246,14 @@ document.addEventListener("click", async ev => {
   else if(a==="fromall") openFrom(true);
   else if(a==="fromest") fromEstimate(id);
   else if(a==="makepo") makePo();
-  else if(a==="kind"){ const k = b.dataset.k; if(k===mode) return; if((k==="po") !== (mode==="po")) group = null; mode = k; search = ""; render(); scrollTo(0,0); }
-  else if(a==="open"){ cur = list.find(e=>e.id===id); view="edit"; render(); }
+  else if(a==="kind"){ const k = b.dataset.k; if(k===mode) return; if(KINDS[k].who !== KINDS[mode].who || k==="cost" || mode==="cost") group = null; mode = k; search = ""; render(); scrollTo(0,0); }
+  else if(a==="open"){ cur = list.find(e=>e.id===id); if(mode==="cost") mode = kindOf(cur); view="edit"; render(); }
+  else if(a==="costadd") openCostForm();
+  else if(a==="costword"){ $("#cn").value = b.dataset.v; $("#ca").focus(); }
+  else if(a==="costsave") saveCost();
+  else if(a==="costdel"){ const est = list.find(e => e.id===group), x = (est.costs||[]).find(c => c.id===id); confirmBox(`「${x.n}」を削除します。`, () => { est.costs = est.costs.filter(c => c.id!==id); saveEst(est); render(); }); }
+  else if(a==="sitepick") openSitePick();
+  else if(a==="siteset"){ cur.site = id || ""; touch(); $("#modal").classList.remove("on"); render(); }
   else if(a==="copy"){ const s = list.find(e=>e.id===id); cur = {...JSON.parse(JSON.stringify(s)), id:newId(), title:s.title+"（複製）", date:today()}; list.push(cur); view="edit"; touch(); render(); }
   else if(a==="del"){ const s = list.find(e=>e.id===id); confirmBox(`「${s.title||"(工事件名 未入力)"}」を削除します。元に戻せません。`, async()=>{
       try { await chain; if(db) await db.doc("estimates/"+id).delete(); list = list.filter(e=>e.id!==id); if(!db) lsSave(); render(); }
@@ -1432,7 +1532,7 @@ function putChecks(){
   const add = mastersOf(c).filter(m => ids.has(m.id));
   if(!add.length) return;
   cur.items = cur.items.filter(i => !(i.c===c && isBlank(i)));
-  add.forEach(m => cur.items.push({id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), c, n:m.n, k:m.k, u:m.u, q:m.u==="式"?"1":"", p:kindOf(cur)==="po"?"":m.p, m:""}));
+  add.forEach(m => cur.items.push({id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), c, n:m.n, k:m.k, u:m.u, q:m.u==="式"?"1":"", p:isOrder(kindOf(cur))?"":m.p, m:""}));
   openCats.add(c); openItem = null; touch(); $("#modal").classList.remove("on"); redraw();
   toast(`${add.length}件を入れました${add.some(m => m.u!=="式") ? "。行を押して数量を入れてください" : ""}`);
 }
@@ -1447,7 +1547,7 @@ function pickMaster(id){
   const m = master.find(x => x.id===id), it = cur.items.find(x => x.id===opt.id);
   if(!m || !it) return;
   const fresh = !it.n;
-  Object.assign(it, {n:m.n, k:m.k, u:m.u, p:kindOf(cur)==="po" ? it.p : m.p});
+  Object.assign(it, {n:m.n, k:m.k, u:m.u, p:isOrder(kindOf(cur)) ? it.p : m.p});
   if(m.u==="式"){ if(!it.q) it.q = "1"; } else if(fresh) it.q = "";
   touch(); $("#modal").classList.remove("on"); redraw();
   /* あとは数量を入れるだけ */
