@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <script>
 (function(){
-  var V = "6684324d1611";
+  var V = "71a5e14aba36";
   function check(){
     fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
       var m = t.match(/var V = "([0-9a-f]{12})"/);
@@ -435,7 +435,15 @@ function toast(t){ const e = $("#toast"); e.textContent = t; e.style.display = "
 
 /* ---- 計算 ---- */
 const amount = it => Math.round(num(it.q) * num(it.p));
+const MAT_CAT = "材料";
 function calc(e){
+  if(kindOf(e)==="mat"){
+    e.items.forEach(i => { i.c = MAT_CAT; });
+    const cats = [{name:MAT_CAT, items:e.items.slice(), letter:"", note:""}];
+    cats[0].total = cats[0].items.reduce((s,it)=>s+amount(it),0);
+    const direct = cats[0].total;
+    return {cats: e.items.length || e===cur ? cats : [], direct, overhead:0, discount:0, total:direct, tax:Math.floor(direct*0.1)};
+  }
   e.items.forEach(i => { if(i.c===OLD_CAT) i.c = splitCat(i.n || ""); else if(i.c===OLD_FIT) i.c = splitFit(i.n || ""); });
   e.items.forEach(i => ensureCat(i.c));
   const cats = CATS.map(c => ({name:c, items:e.items.filter(i => i.c===c).sort((a,b) => rowKey(c,a.n) - rowKey(c,b.n))})).filter(c => c.items.length);
@@ -623,7 +631,7 @@ function renderEdit(){
   const c = calc(cur);
   $("#main").innerHTML = `
   ${headCard()}
-  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="p" data-a="add">＋ 項目を追加</button>${isOrder(kindOf(cur)) ? `<button class="p" data-a="vpick" data-cat="*">¥ 単価表から選ぶ（${stdOf(cur.client).length + vpOf(cur.client).length}件）</button>` : ""}</div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="p" data-a="add"${kindOf(cur)==="mat" ? ` data-cat="${MAT_CAT}"` : ""}>＋ 項目を追加</button>${isOrder(kindOf(cur)) ? `<button class="p" data-a="vpick" data-cat="${kindOf(cur)==="mat" ? MAT_CAT : "*"}">¥ 単価表から選ぶ（${stdOf(cur.client).length + vpOf(cur.client).length}件）</button>` : ""}</div>
   ${kindOf(cur)==="po" ? `<p class="muted" style="margin:8px 2px 0">単価は、業者に支払う金額を入れてください。</p>` : kindOf(cur)==="mat" ? `<p class="muted" style="margin:8px 2px 0">名称に品名、規格に品番・色を入れてください。単価は材料屋の見積単価です（空欄でも発注書は出せます）。</p>` : ""}
   ${c.cats.map(sectionHtml).join("")}
   ${nextSlotHtml(c)}
@@ -655,23 +663,25 @@ const itemForm = it => `
       <div class="act">${isOrder(kindOf(cur)) ? `<button type="button" class="msv" data-a="vpfrom">☆ 単価表に登録</button>` : `<button type="button" class="msv" data-a="mfrom">☆ この内容をマスターに登録</button>`}<button type="button" class="p ok" data-a="rowok">✓ 決定（次の行へ）</button></div>
     </div>`;
 function sectionHtml(cat){
-  const open = openCats.has(cat.name);
+  const mat = kindOf(cur)==="mat";
+  const open = mat || openCats.has(cat.name);
   return `<section class="sec">
-    <div class="sh" data-a="sec" data-cat="${cat.name}">
-      <b>${cat.letter}.</b><button class="trade" data-a="trade" data-cat="${cat.name}">${cat.name} <small>▼</small></button>
-      <span class="st" data-ct="${cat.name}">¥${yen(cat.total)}</span><span class="ar">${open ? "▲" : "▶"}</span>
+    <div class="sh" data-a="${mat ? "" : "sec"}" data-cat="${cat.name}">
+      ${mat ? `<b style="flex:1">材料（${cat.items.length}品）</b>` : `<b>${cat.letter}.</b><button class="trade" data-a="trade" data-cat="${cat.name}">${cat.name} <small>▼</small></button>`}
+      <span class="st" data-ct="${cat.name}">¥${yen(cat.total)}</span>${mat ? "" : `<span class="ar">${open ? "▲" : "▶"}</span>`}
     </div>
     ${open ? `<div class="sb">
       <div class="tr th"><span>名称</span><span>数量</span><span>単価</span><span>金額</span><span></span></div>
       ${cat.items.map(it => `<div class="tr${it.id===openItem ? " on" : ""}" data-a="row" data-row="${esc(it.id)}">${cells(it)}</div>${it.id===openItem ? itemForm(it) : ""}`).join("")}
-      ${isOrder(kindOf(cur)) ? `<button class="p vpb" data-a="vpick" data-cat="${cat.name}">¥ ${esc(cur.client || "発注先")}の単価表から選ぶ（${stdOf(cur.client).length + vpOf(cur.client).length}件）</button>` : ""}
-      <div class="sf"><button class="p mm" data-a="mmulti" data-cat="${cat.name}">✓ マスターから選ぶ</button><button class="p" data-a="newrow" data-cat="${cat.name}">＋ 行を記入</button><button data-a="add" data-cat="${cat.name}">一覧から追加</button></div>
+      ${isOrder(kindOf(cur)) && !mat ? `<button class="p vpb" data-a="vpick" data-cat="${cat.name}">¥ ${esc(cur.client || "発注先")}の単価表から選ぶ（${stdOf(cur.client).length + vpOf(cur.client).length}件）</button>` : ""}
+      <div class="sf">${mat ? "" : `<button class="p mm" data-a="mmulti" data-cat="${cat.name}">✓ マスターから選ぶ</button>`}<button class="p" data-a="newrow" data-cat="${cat.name}">＋ 行を記入</button><button data-a="add" data-cat="${cat.name}">一覧から追加</button></div>
       ${kindOf(cur)==="est" ? `<label>工事の説明（見積書の2ページ目に表示）<input data-note="${cat.name}" value="${esc(cat.note)}"></label>` : ""}
-      <button type="button" class="p secok" data-a="secok" data-cat="${cat.name}">✓ 確定</button>
+      ${mat ? "" : `<button type="button" class="p secok" data-a="secok" data-cat="${cat.name}">✓ 確定</button>`}
     </div>` : ""}
   </section>`;
 }
 function nextSlotHtml(c){
+  if(kindOf(cur)==="mat") return "";
   if(c.cats.length >= CATS.length) return "";
   return `<section class="sec next"><div class="sh" data-a="trade" data-cat=""><b>${String.fromCharCode(65+c.cats.length)}.</b><button class="trade" data-a="trade" data-cat="">工事を選ぶ <small>▼</small></button></div></section>`;
 }
