@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <script>
 (function(){
-  var V = "0ad747014b87";
+  var V = "44f78da0fb21";
   function check(){
     fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
       var m = t.match(/var V = "([0-9a-f]{12})"/);
@@ -1892,7 +1892,7 @@ function putVP(){
   if(c0) cur.items = cur.items.filter(i => !(i.c===c0 && isBlank(i)));
   add.forEach(m => { const c = c0 || guessCat(m); openCats.add(c); const mm = isM(m), k = [makerOf(m)==="その他" ? "" : makerOf(m), m.k, mm ? "L=" + Math.round(lenOf(m) * 1000) : ""].filter(Boolean).join(" ").replace(/^(\S+) \1/, "$1");
     cur.items.push({id:"i"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), c, n:m.n, k, u:mm ? "本" : (m.u||"式"), q:m.u==="式"?"1":"", p:mm ? (m.p ? String(perPiece(m)) : "") : (m.p ? String(m.p) : ""), m:""}); });
-  openCats.add(c); openItem = null; touch(); $("#modal").classList.remove("on"); redraw();
+  openItem = null; touch(); $("#modal").classList.remove("on"); redraw();
   toast(`${add.length}品目を追加しました${add.some(m => m.u!=="式") ? "。各行をタップして数量を入力してください" : ""}`);
 }
 function vpBox(name){
