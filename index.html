@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <script>
 (function(){
-  var V = "0761c841dbf7";
+  var V = "f2fdb9ff3547";
   function check(){
     fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
       var m = t.match(/var V = "([0-9a-f]{12})"/);
@@ -1686,7 +1686,7 @@ const MASTER_LS = "onso-master";
 let master = (() => { try { return JSON.parse(localStorage.getItem(MASTER_LS)) || []; } catch { return []; } })();
 let masterCat = CATS[0], masterBack = "list";
 /* マスターは3冊。標準(b なし)・改修工事・トヨタ工事 */
-const BOOKS = [["base","標準"],["kaishu","改修工事"],["toyota","トヨタ工事"]];
+const BOOKS = [["base","標準"],["kaishu","改修工事"],["toyota","TOYOTA"]];
 const BOOK_LS = "onso-mbook";
 const bookOf = m => m.b || "base";
 const bookName = k => (BOOKS.find(x => x[0]===k) || BOOKS[0])[1];
