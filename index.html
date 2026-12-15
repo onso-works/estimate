@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <script>
 (function(){
-  var V = "44f78da0fb21";
+  var V = "0761c841dbf7";
   function check(){
     fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
       var m = t.match(/var V = "([0-9a-f]{12})"/);
@@ -1507,6 +1507,9 @@ document.addEventListener("click", async ev => {
   else if(a==="mgo"){ masterCat = opt.cat; masterBack = view; $("#modal").classList.remove("on"); view = "master"; render(); scrollTo(0,0); }
   else if(a==="mback"){ sorting = false; view = masterBack; render(); scrollTo(0,0); }
   else if(a==="madd") openMasterForm();
+  else if(a==="mbook"){ setBook(b.dataset.b); sorting = false; render(); }
+  else if(a==="mcopy") copyFromBase();
+  else if(a==="ckbook"){ useBook(b.dataset.b); const k = masterBook; openChecks(opt.cat); setBook(k); }
   else if(a==="catadd") openCatForm();
   else if(a==="catsave") addCat();
   else if(a==="catdel") removeCat();
@@ -1515,7 +1518,7 @@ document.addEventListener("click", async ev => {
   else if(a==="medit") openMasterForm(b.dataset.id);
   else if(a==="msave") saveMasterForm(b.dataset.id);
   else if(a==="mdel"){ const m = master.find(x => x.id===b.dataset.id); confirmBox(`「${m.n}」をマスターから削除しますか？`, () => { master = master.filter(x => x.id!==m.id); saveMaster(); render(); }); }
-  else if(a==="otab"){ opt.tab = b.dataset.t; drawOptions($("#oq").value); $("#olist").scrollTop = 0; }
+  else if(a==="otab"){ opt.tab = b.dataset.t; if(b.dataset.b) useBook(b.dataset.b); drawOptions($("#oq").value); $("#olist").scrollTop = 0; }
   else if(a==="mpick") pickMaster(b.dataset.id);
   else if(a==="mmulti") openChecks(b.dataset.cat);
   else if(a==="vplist") openVP(groupName());
@@ -1616,10 +1619,12 @@ function openOptions(id, f){
     const now = Math.min(300, Math.max(1, Math.round((Number(it.p)||0)/1000)));
     for(let n=1; n<=300; n++) list.push({v:String(n*1000), text:"¥"+yen(n*1000), head: n===1 ? "1,000円きざみ" : "", near: n===now});
   }
+  bookForCur();
+  if(!mastersOf(it.c).length){ const k = BOOKS.find(([k]) => mastersOf(it.c,k).length); if(k) setBook(k[0]); }
   opt = {id, f, list, cat:it.c, tab: mastersOf(it.c).length ? "master" : "past"};
   const title = {n:it.c+"の名称", u:"単位", q:"数量", p:"単価"}[f];
   $("#box").innerHTML = `<div class="h"><b style="flex:1">${esc(title)}</b><button data-a="close">閉じる</button></div>
-    ${f==="n" ? `<div class="chips" style="padding:0 12px"><button data-a="otab" data-t="master">マスター</button><button data-a="otab" data-t="past">過去の名称</button></div><div style="padding:8px 12px 0"><input id="oq" placeholder="名称を検索"></div>` : ""}
+    ${f==="n" ? `<div class="chips" style="padding:0 12px">${BOOKS.map(([k,t]) => `<button data-a="otab" data-t="master" data-b="${k}">${t}</button>`).join("")}<button data-a="otab" data-t="past">過去の名称</button></div><div style="padding:8px 12px 0"><input id="oq" placeholder="名称を検索"></div>` : ""}
     <div class="b" id="olist"></div>`;
   drawOptions("");
   $("#modal").classList.add("on");
@@ -1680,8 +1685,19 @@ function setOption(i){
 const MASTER_LS = "onso-master";
 let master = (() => { try { return JSON.parse(localStorage.getItem(MASTER_LS)) || []; } catch { return []; } })();
 let masterCat = CATS[0], masterBack = "list";
+/* マスターは3冊。標準(b なし)・改修工事・トヨタ工事 */
+const BOOKS = [["base","標準"],["kaishu","改修工事"],["toyota","トヨタ工事"]];
+const BOOK_LS = "onso-mbook";
+const bookOf = m => m.b || "base";
+const bookName = k => (BOOKS.find(x => x[0]===k) || BOOKS[0])[1];
+let masterBook = (() => { try { const v = localStorage.getItem(BOOK_LS); return BOOKS.some(x => x[0]===v) ? v : "base"; } catch { return "base"; } })();
+function setBook(k){ masterBook = k; try { localStorage.setItem(BOOK_LS, k); } catch {} }
+/* 見積ごとに使ったマスターを覚える */
+function useBook(k){ setBook(k); if(cur && view==="edit" && cur.mbook!==k){ cur.mbook = k; touch(); } }
+function bookForCur(){ if(cur && cur.mbook && BOOKS.some(x => x[0]===cur.mbook)) setBook(cur.mbook); }
+const bookTabs = (act, c) => `<div class="vptab">${BOOKS.map(([k,t]) => { const n = master.filter(m => bookOf(m)===k && (!c || m.c===c)).length; return `<button data-a="${act}" data-b="${k}" class="${k===masterBook ? "on" : ""}">${t}<small>${n}</small></button>`; }).join("")}</div>`;
 /* 自分で順番を変えた工事は、その順(o)。まだの工事と後から足した分は作業の順 */
-const mastersOf = c => master.filter(m => m.c===c).sort((a,b) => (a.o ?? 1e9) - (b.o ?? 1e9) || rankName(c,a.n) - rankName(c,b.n));
+const mastersOf = (c, bk = masterBook) => master.filter(m => m.c===c && bookOf(m)===bk).sort((a,b) => (a.o ?? 1e9) - (b.o ?? 1e9) || rankName(c,a.n) - rankName(c,b.n));
 let sorting = false;
 function moveMaster(id, step){
   const rows = mastersOf(masterCat), i = rows.findIndex(m => m.id===id), j = i + step;
@@ -1694,7 +1710,7 @@ function moveMaster(id, step){
 function rowKey(c, n){
   const r = rankName(c, n);
   if(r >= 900) return 2e6 + r;
-  const m = master.find(x => x.c===c && x.n===n && x.o !== undefined);
+  const m = master.find(x => x.c===c && x.n===n && x.o !== undefined && bookOf(x)===masterBook) || master.find(x => x.c===c && x.n===n && x.o !== undefined);
   return m ? m.o : 1000 + r;
 }
 const priceText = m => [m.u, m.p ? "¥"+yen(m.p) : ""].filter(Boolean).join("　");
@@ -1706,13 +1722,13 @@ function saveMaster(){
 function renderMaster(){
   $("#top").innerHTML = `<button data-a="mback">‹ 戻る</button><h1>マスター登録</h1><button class="p new" data-a="madd">＋ 追加</button>`;
   const rows = mastersOf(masterCat);
-  $("#main").innerHTML = `<label>工事の種類<select id="mcat">${CATS.map(c => { const n = master.filter(m => m.c===c).length; return `<option value="${c}" ${c===masterCat?"selected":""}>${c}${n ? "（"+n+"件）" : ""}</option>`; }).join("")}</select></label>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">${myCats.includes(masterCat) ? `<button class="d" data-a="catdel">この工事を削除</button>` : ""}<button data-a="catadd">＋ 工事の種類を追加</button></div>
+  $("#main").innerHTML = `<div style="margin:0 -12px 12px">${bookTabs("mbook")}</div><label>工事の種類<select id="mcat">${CATS.map(c => { const n = master.filter(m => m.c===c && bookOf(m)===masterBook).length; return `<option value="${c}" ${c===masterCat?"selected":""}>${c}${n ? "（"+n+"件）" : ""}</option>`; }).join("")}</select></label>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">${myCats.includes(masterCat) ? `<button class="d" data-a="catdel">この工事を削除</button>` : ""}${masterBook!=="base" && mastersOf(masterCat,"base").length ? `<button data-a="mcopy">標準から複写（${mastersOf(masterCat,"base").length}件）</button>` : ""}<button data-a="catadd">＋ 工事の種類を追加</button></div>
     ${rows.length > 1 ? `<div style="text-align:right;margin-top:10px"><button class="${sorting?"p":""}" data-a="msort">${sorting ? "並べ替えを終わる" : "↕ 順番を変える"}</button></div>` : ""}
     <div class="card" style="margin-top:10px">${rows.map((m,i) => `<div class="orow"><button class="pick" ${sorting ? "" : `data-a="medit" data-id="${m.id}"`}>${masterLine(m)}</button>${sorting
       ? `<button class="mv" data-a="mup" data-id="${m.id}" aria-label="${esc(m.n)}を上へ" ${i===0?"disabled":""}>▲</button><button class="mv" data-a="mdown" data-id="${m.id}" aria-label="${esc(m.n)}を下へ" ${i===rows.length-1?"disabled":""}>▼</button>`
       : `<button class="rx" data-a="mdel" data-id="${m.id}" aria-label="${esc(m.n)}を削除">✕</button>`}</div>`).join("")
-      || `<p class="muted">この工事はまだ登録がありません。「＋ 追加」で、よく使う名称と単価を入れてください。</p>`}</div>`;
+      || `<p class="muted">${bookName(masterBook)}マスターの「${esc(masterCat)}」は未登録です。「＋ 追加」から名称と単価を登録してください。</p>`}</div>`;
 }
 function saveCats(){
   try { localStorage.setItem(CATS_LS, JSON.stringify(myCats)); } catch {}
@@ -1740,7 +1756,7 @@ function removeCat(){
 function openMasterForm(id){
   const m = master.find(x => x.id===id) || {c:masterCat, n:"", k:"", u:"式", p:""};
   const units = UNITS.includes(m.u) || !m.u ? UNITS : [m.u, ...UNITS];
-  $("#box").innerHTML = `<div style="padding:14px 16px;display:grid;gap:10px;overflow:auto"><b>${esc(masterCat)}のマスター</b>
+  $("#box").innerHTML = `<div style="padding:14px 16px;display:grid;gap:10px;overflow:auto"><b>${bookName(masterBook)}マスター・${esc(masterCat)}</b>
     <label>名称<input id="mn" value="${esc(m.n)}"></label>
     <label>規格<input id="mk" value="${esc(m.k)}"></label>
     <label>単位<select id="mu">${units.map(u => `<option ${u===m.u?"selected":""}>${u}</option>`).join("")}</select></label>
@@ -1749,23 +1765,31 @@ function openMasterForm(id){
   $("#modal").classList.add("on");
 }
 function putMaster(id, v){
-  const old = master.find(m => m.id===id) || master.find(m => m.c===v.c && m.n===v.n && m.k===v.k);
+  const old = master.find(m => m.id===id) || master.find(m => m.c===v.c && m.n===v.n && m.k===v.k && bookOf(m)===(v.b || "base"));
   if(old) Object.assign(old, v); else master.push({id:"m"+Date.now().toString(36)+Math.random().toString(36).slice(2,6), ...v});
   saveMaster();
 }
 function saveMasterForm(id){
-  const v = {c:masterCat, n:$("#mn").value.trim(), k:$("#mk").value.trim(), u:$("#mu").value, p:$("#mp").value.normalize("NFKC").replace(/[,¥\s]/g,"")};
+  const v = {c:masterCat, ...(masterBook==="base" ? {} : {b:masterBook}), n:$("#mn").value.trim(), k:$("#mk").value.trim(), u:$("#mu").value, p:$("#mp").value.normalize("NFKC").replace(/[,¥\s]/g,"")};
   if(!v.n) return toast("名称を入力してください。");
   putMaster(id, v); $("#modal").classList.remove("on"); render();
 }
+function copyFromBase(){
+  const have = new Set(mastersOf(masterCat).map(m => m.n+"|"+(m.k||"")));
+  const add = mastersOf(masterCat,"base").filter(m => !have.has(m.n+"|"+(m.k||"")));
+  if(!add.length) return toast("複写する項目はありません（すべて登録済み）。");
+  add.forEach((m,i) => master.push({...m, id:"m"+Date.now().toString(36)+i+Math.random().toString(36).slice(2,5), b:masterBook}));
+  saveMaster(); render(); toast(`標準マスターから${add.length}件を複写しました。不要な項目は✕で削除してください`);
+}
 /* マスターにチェックを付けて、まとめて見積に入れる */
 function openChecks(c){
-  opt = {cat:c};
+  bookForCur(); opt = {cat:c};
   const rows = mastersOf(c), has = m => cur.items.some(i => i.c===c && i.n===m.n && (i.k||"")===m.k);
   $("#box").innerHTML = `<div class="h"><b style="flex:1">${esc(c)}のマスター</b><button data-a="close">閉じる</button></div>
+    ${bookTabs("ckbook", c)}
     ${rows.length ? `<div style="padding:8px 12px 0;text-align:right"><button data-a="mall">全部選ぶ</button></div>` : ""}
     <div class="b">${rows.map(m => `<label class="ck"><input type="checkbox" value="${m.id}"><span class="cn">${esc(m.n)}${has(m) ? `<em>入力済み</em>` : ""}${m.k ? `<br><span class="tag">${esc(m.k)}</span>` : ""}</span><span class="tag">${esc(priceText(m))}</span></label>`).join("")
-      || `<p class="muted">この工事のマスターはまだありません。</p>`}
+      || `<p class="muted">${bookName(masterBook)}マスターに「${esc(c)}」の登録はありません。</p>`}
       <button data-a="mgo" style="width:100%;margin-top:14px">⚙ マスターの登録・編集</button></div>
     ${rows.length ? `<div style="padding:10px 12px"><button class="p" id="mput" data-a="mput" style="width:100%" disabled>追加する品目を選択してください</button></div>` : ""}`;
   $("#modal").classList.add("on");
@@ -1787,9 +1811,9 @@ function putChecks(){
 function drawMaster(word){
   const rows = mastersOf(opt.cat).filter(m => (m.n+m.k).toLowerCase().includes(word.toLowerCase()));
   $("#olist").innerHTML = rows.map(m => `<div class="orow"><button class="pick" data-a="mpick" data-id="${m.id}">${masterLine(m)}</button></div>`).join("")
-    || `<p class="muted">この工事のマスターはまだありません。</p>`;
+    || `<p class="muted">${bookName(masterBook)}マスターに「${esc(opt.cat)}」の登録はありません。</p>`;
   $("#olist").innerHTML += `<button data-a="mgo" style="width:100%;margin-top:14px">⚙ マスターの登録・編集</button>`;
-  document.querySelectorAll('[data-a="otab"]').forEach(b => b.classList.toggle("p", b.dataset.t===opt.tab));
+  document.querySelectorAll('[data-a="otab"]').forEach(b => b.classList.toggle("p", b.dataset.t===opt.tab && (!b.dataset.b || b.dataset.b===masterBook)));
 }
 function pickMaster(id){
   const m = master.find(x => x.id===id), it = cur.items.find(x => x.id===opt.id);
