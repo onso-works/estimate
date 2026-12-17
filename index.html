@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <script>
 (function(){
-  var V = "f2fdb9ff3547";
+  var V = "5bbea40a7899";
   function check(){
     fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
       var m = t.match(/var V = "([0-9a-f]{12})"/);
@@ -840,6 +840,21 @@ function text(g,s,x,y,{size=14,align="left",bold=false,font=FONT,max,under=false
 }
 const line = (g,x1,y1,x2,y2,w=1) => { g.lineWidth=w; g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke(); };
 function jdate(d){ const [y,m,dd] = String(d).split("-"); return y ? `${y} 年 ${+m} 月 ${+dd} 日` : "　　年　月　日"; }
+/* 長い文を2行に分ける(真ん中に近い空白で区切る) */
+function splitTwo(s){
+  const ch = [...String(s)]; let cut = Math.ceil(ch.length/2);
+  const sp = ch.map((c,i)=>/[\s　]/.test(c)?i:-1).filter(i=>i>0).sort((a,b)=>Math.abs(a-cut)-Math.abs(b-cut))[0];
+  if(sp!=null && Math.abs(sp-cut) < ch.length*0.25) cut = sp;
+  return [ch.slice(0,cut).join("").trim(), ch.slice(cut).join("").trim()];
+}
+/* 表紙の項目: 長い時は縮めすぎず2行に分ける */
+function coverValue(g,s,x,y,size,bold){
+  const max = 440; g.font = `${bold?"bold ":""}${size}px ${GOTH}`;
+  if(g.measureText(s).width <= max*1.15) return text(g,s,x,y,{size,bold,font:GOTH,max});
+  const [l1,l2] = splitTwo(s), sz = Math.min(size,14);
+  text(g,l1,x,y-9,{size:sz,bold,font:GOTH,max});
+  text(g,l2,x,y+9,{size:sz,bold,font:GOTH,max});
+}
 function cover(e,c){
   const {cv,g} = newPage();
   g.lineWidth=1.5; g.strokeRect(40,36,1043,722);
@@ -857,7 +872,7 @@ function cover(e,c){
   [["工事件名",e.title],["工事場所",e.place],["工事概要",e.summary],["工事期間",e.period],["支払条件",e.payment],["有効期限",e.valid]]
     .forEach(([k,v],i)=>{ const y=430+i*47;
       text(g,k,80,y,{size:14,font:GOTH});
-      text(g,v||"",180,y,{size:i?15:17,bold:!i,font:GOTH,max:440});
+      coverValue(g,v||"",180,y,i?15:17,!i);
       line(g,76,y+20,630,y+20,.5); });
   text(g,COMPANY.kind,700,555,{size:15,font:GOTH});
   text(g,COMPANY.name,700,587,{size:25,bold:true,font:GOTH});
@@ -1404,49 +1419,147 @@ async function savePdf(){
 }
 async function saveXlsx(){
   if(kindOf(cur)!=="est") return saveBillXlsx();
-  const e = cur, c = calc(e), wb = new ExcelJS.Workbook();
-  const setup = {paperSize:9,orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0};
-  const s1 = wb.addWorksheet("表紙",{pageSetup:setup});
-  s1.columns = [{width:16},{width:70}];
-  const add = (a,b,size) => { const r = s1.addRow([a,b]); r.font = {name:"ＭＳ 明朝",size:size||12}; return r; };
-  add("","御 見 積 書",24); add((e.client||"")+"　御中","",16); add("見積日",jdate(e.date)); add("","下記のとおり御見積申し上げます。"); add("","");
-  const t = add("御見積金額",c.total,20); t.getCell(2).numFmt = '"￥"#,##0".-"'; t.getCell(2).alignment={horizontal:"left"};
-  add("","消費税は別途必要です。"); add("","");
-  [["工事件名",e.title],["工事場所",e.place],["工事概要",e.summary],["工事期間",e.period],["支払条件",e.payment],["有効期限",e.valid]].forEach(([a,b])=>add(a,b||""));
-  add("",""); [COMPANY.kind,COMPANY.name,COMPANY.zip+" "+COMPANY.addr,COMPANY.tel+"　"+COMPANY.fax].forEach(v=>add("",v));
-  const s2 = wb.addWorksheet("内訳明細書",{pageSetup:{...setup,printTitlesRow:"1:1"}});
-  s2.columns = [{header:"名称",width:34},{header:"規格",width:30},{header:"単位",width:7},{header:"数量",width:11},{header:"単価",width:12},{header:"金額",width:14},{header:"備考",width:18}];
-  const money = "#,##0;-#,##0";
-  const totals = [];
-  const sumStart = 2, tail = [c.overhead?["諸経費（法定福利費共）",c.overhead]:null, c.discount?["端数調整お値引き",c.discount]:null].filter(Boolean);
-  c.cats.forEach(k=>s2.addRow([`${k.letter}.・${k.name}`,k.note,"",1,null,k.total]));
-  let code = 65 + c.cats.length;
-  tail.forEach(([n,v])=>s2.addRow([`${String.fromCharCode(code++)}.${n}`,"","式",1,null,v]));
-  const sumEnd = s2.rowCount;
-  const grand = s2.addRow(["【合　計】","","",null,null,null]);
-  grand.getCell(6).value = sumEnd>=sumStart ? {formula:`SUM(F${sumStart}:F${sumEnd})`,result:c.total} : 0; grand.font={bold:true};
-  c.cats.forEach((k,ci)=>{
-    s2.addRow([]); s2.addRow([`${k.letter}.・${k.name}`]).font={bold:true};
-    const first = s2.rowCount+1;
-    k.items.forEach(it=>{
-      const r = s2.addRow([it.n,it.k,it.u,it.q===""?null:num(it.q),it.p===""?null:num(it.p),null,it.m]);
-      if(it.p!=="") r.getCell(6).value = {formula:`ROUND(D${r.number}*E${r.number},0)`,result:amount(it)};
-    });
-    const r = s2.addRow(["【合　計】"]); r.font={bold:true};
-    r.getCell(6).value = {formula:`SUM(F${first}:F${r.number-1})`,result:k.total};
-    s2.getCell(`F${sumStart+ci}`).value = {formula:`F${r.number}`,result:k.total};
-  });
-  s2.eachRow((r,n)=>{
-    for(let i=1;i<=7;i++){
-      const x=r.getCell(i);
-      x.border={top:{style:"thin"},bottom:{style:"thin"},left:{style:"thin"},right:{style:"thin"}};
-      x.font={name:"ＭＳ 明朝",size:11,bold:!!(r.font&&r.font.bold)||n===1};
-      if(n===1) x.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FFDDDDDD"}};
-    }
-    r.getCell(4).numFmt="#,##0.##"; r.getCell(5).numFmt=money; r.getCell(6).numFmt=money;
-  });
+  const wb = await buildEstXlsx(cur);
   const buf = await wb.xlsx.writeBuffer();
   await saveFile(fileName("xlsx"), new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+}
+/* 見積書のExcel: アプリのPDF(A4横 1123×794)と同じ配置。PDFの1px=0.75pt で行の高さ・文字の大きさを写す。
+   表紙→内訳明細書→工事ごとの明細(1ページ16行、1シート=A4横1枚)。数式は残す */
+async function buildEstXlsx(e){
+  const c = calc(e), wb = new ExcelJS.Workbook();
+  const MIN = "ＭＳ 明朝", GO = "メイリオ", AR = "Arial";
+  const pt = px => Math.round(px*0.75*4)/4;
+  const fz = px => Math.round(px*0.75*1.1*2)/2; /* 文字の大きさ(Excelは縮小印刷になる分だけ少し大きく) */
+  const cw = px => Math.max(0.5, (px-5)/7);
+  const fill = argb => ({type:"pattern",pattern:"solid",fgColor:{argb}});
+  const line = {style:"thin",color:{argb:"FF777777"}}, blk = {style:"thin"}, mid = {style:"medium"};
+  const MONEY = "#,##0;-#,##0";
+  const qfmt = v => { const d = (String(num(v)).split(".")[1]||"").length; return d ? "#,##0."+"0".repeat(Math.min(d,2)) : "#,##0"; };
+  const used = new Set();
+  const sheetName = s => { let n = String(s).replace(/[\[\]:*?\/\\']/g,"").slice(0,28) || "明細", b = n, i = 2; while(used.has(n)) n = b.slice(0,25)+"("+(i++)+")"; used.add(n); return n; };
+  const setup = (ws, area) => {
+    ws.pageSetup = {paperSize:9, orientation:"landscape", fitToPage:true, fitToWidth:1, fitToHeight:1, horizontalCentered:true, verticalCentered:true,
+      margins:{left:0.1,right:0.1,top:0.1,bottom:0.1,header:0,footer:0}, printArea:area};
+    ws.views = [{showGridLines:false}];
+  };
+  const put = (ws, addr, v, font, align, fmt) => { const x = ws.getCell(addr); if(v!=null && v!=="") x.value = v; if(font) x.font = font; x.alignment = {vertical:"middle", shrinkToFit:true, ...(align||{})}; if(fmt) x.numFmt = fmt; return x; };
+  const edge = (x, side, st) => { x.border = {...(x.border||{}), [side]:st}; };
+  const sizeCols = (ws, px) => { ws.columns = px.map(p=>({width:cw(p)})); };
+  const sizeRows = (ws, px) => px.forEach((p,i)=>{ ws.getRow(i+1).height = pt(p); });
+  /* 長い文字は縮めすぎず2行に（全角=2・半角=1で数え、列に入る量を超えたら折り返し） */
+  const tw = v => [...String(v??"")].reduce((n,ch)=>n+(ch.charCodeAt(0)>255?2:1),0);
+  const fit = (x, units) => { if(tw(x.value) > units){ x.alignment = {...x.alignment, shrinkToFit:false, wrapText:true}; x.font = {...x.font, size:8}; } };
+
+  /* ---- 表紙（PDFの cover と同じ位置） ---- */
+  const s1 = wb.addWorksheet(sheetName("表紙"));
+  //            A   B   C    D    E    F   G    H    I   J   K   (PDFのx: 0,40,76,180,380,630,700,860,987,1047,1083,1123)
+  sizeCols(s1, [40, 36, 104, 200, 250, 70, 160, 127, 60, 36, 40]);
+  //            1   2   3   4   5   6   7   8   9  10  11  12..17(項目) 18 19 20 21
+  sizeRows(s1, [36, 34, 60, 30, 48, 10, 24, 20, 50, 50, 41, 47,47,47,47,47,47, 5, 56, 12, 36]);
+  s1.mergeCells("C3:I3"); put(s1,"C3","御 見 積 書",{name:MIN,size:fz(34),underline:true},{horizontal:"center"});
+  s1.mergeCells("H4:I4"); put(s1,"H4",jdate(e.date),{name:GO,size:fz(14)},{horizontal:"right",vertical:"top"});
+  s1.mergeCells("C5:E5"); put(s1,"C5",(e.client||"")+"　御中",{name:MIN,size:fz(24)},{horizontal:"left"});
+  ["C","D","E"].forEach(k=>edge(s1.getCell(k+"5"),"bottom",blk));
+  s1.mergeCells("C7:F7"); put(s1,"C7","下記のとおり御見積申し上げます。",{name:GO,size:fz(14)});
+  s1.mergeCells("C9:D10"); put(s1,"C9","御見積金額",{name:GO,size:fz(20)},{horizontal:"left",indent:2});
+  s1.mergeCells("E9:G10");
+  const amt = s1.getCell("E9"); amt.font = {name:AR,size:fz(46),bold:true}; amt.numFmt = '"¥"#,##0'; amt.alignment = {horizontal:"center",vertical:"middle",shrinkToFit:true};
+  s1.mergeCells("H9:I9"); put(s1,"H9","（税抜）",{name:GO,size:fz(15)},{horizontal:"right",vertical:"bottom",indent:1});
+  s1.mergeCells("H10:I10"); put(s1,"H10","消費税は別途必要です",{name:GO,size:fz(13)},{horizontal:"right",vertical:"top",indent:1});
+  for(let r=9;r<=10;r++) ["C","D","E","F","G","H","I"].forEach(k=>{ const x = s1.getCell(k+r); x.fill = fill("FFF2F2F2"); if(r===9) edge(x,"top",mid); if(r===10) edge(x,"bottom",mid); });
+  edge(s1.getCell("C9"),"left",mid); edge(s1.getCell("C10"),"left",mid); edge(s1.getCell("I9"),"right",mid); edge(s1.getCell("I10"),"right",mid);
+  [["工事件名",e.title],["工事場所",e.place],["工事概要",e.summary],["工事期間",e.period],["支払条件",e.payment],["有効期限",e.valid]].forEach(([k,v],i)=>{
+    const r = 12+i;
+    put(s1,"C"+r,k,{name:GO,size:fz(14)},{horizontal:"left",indent:0});
+    s1.mergeCells(`D${r}:E${r}`); const cv = put(s1,"D"+r,v||"",{name:GO,size:fz(i?15:17),bold:!i});
+    if(tw(v) > 44){ const [l1,l2] = splitTwo(v); cv.value = l1+"\n"+l2; cv.alignment = {vertical:"middle",wrapText:true}; cv.font = {...cv.font, size:11}; s1.getRow(r).height = 40; }
+    ["C","D","E"].forEach(col=>edge(s1.getCell(col+r),"bottom",line));
+  });
+  s1.mergeCells("G14:I17");
+  const co = s1.getCell("G14");
+  co.value = {richText:[
+    {font:{name:GO,size:fz(15)}, text:COMPANY.kind+"\n"},
+    {font:{name:GO,size:fz(25),bold:true}, text:COMPANY.name+"\n"},
+    {font:{name:GO,size:fz(13)}, text:COMPANY.zip+"\n"+COMPANY.addr+"\n"+COMPANY.tel+"　"+COMPANY.fax}]};
+  co.alignment = {horizontal:"left",vertical:"bottom",wrapText:true};
+  put(s1,"I19","印",{name:GO,size:fz(12)},{horizontal:"center"}).border = {top:blk,left:blk,right:blk,bottom:blk};
+  for(let r=2;r<=20;r++) for(let col=2;col<=10;col++){
+    const x = s1.getCell(r,col);
+    if(col===2) edge(x,"left",mid); if(col===10) edge(x,"right",mid);
+    if(r===2) edge(x,"top",mid); if(r===20) edge(x,"bottom",mid);
+  }
+  setup(s1,"A1:K21");
+
+  /* ---- 内訳明細書のページ（PDFの tablePage と同じ: 列 270/225/55/85/115/135/158、見出し38・行36・合計44） ---- */
+  const HEAD = ["名　　称","規　　格","単位","数 量","単 価","金 額","備　考"];
+  let pageNo = 1;
+  function tableSheet(name, rows, foot, totalLabel){
+    const ws = wb.addWorksheet(sheetName(name)); pageNo++;
+    sizeCols(ws, [40,270,225,55,85,115,135,158,40]);
+    const body = Math.max(ROWS, rows.length), r0 = 5, rT = r0+body, rF = rT+1;
+    sizeRows(ws, [26, 48, 12, 38, ...Array(body).fill(36), 44, 26, 18]);
+    ws.mergeCells("C2:F2"); put(ws,"C2","内 訳 明 細 書",{name:MIN,size:fz(24),underline:true},{horizontal:"center"});
+    put(ws,"H2","Page. "+pageNo,{name:AR,size:fz(13)},{horizontal:"right",vertical:"bottom"});
+    HEAD.forEach((h,i)=>{ const x = put(ws,ws.getCell(4,i+2).address,h,{name:GO,size:fz(14),bold:true},{horizontal:"center"}); x.fill = fill("FFE6E6E6"); });
+    for(let i=0;i<body;i++){
+      const row = rows[i] || {}, rn = r0+i;
+      const txt = {name:GO,size:fz(15),bold:!!row.head}, n = {name:AR,size:fz(17)};
+      fit(put(ws,"B"+rn,row.n,txt,{horizontal:"left",indent:row.head||row.top?1:2}),34);
+      fit(put(ws,"C"+rn,row.k,{name:GO,size:fz(13)},{horizontal:"left",indent:1}),32);
+      put(ws,"D"+rn,row.u,{name:GO,size:fz(15)},{horizontal:"center"});
+      put(ws,"E"+rn,row.q,n,{horizontal:"right",indent:1},row.q!=null&&row.q!==""?qfmt(row.q):undefined);
+      put(ws,"F"+rn,row.p,n,{horizontal:"right",indent:1},row.hideP?";;;":MONEY);
+      const a = put(ws,"G"+rn,null,n,{horizontal:"right",indent:1},MONEY);
+      if(row.formula) a.value = {formula:row.formula(rn), result:row.a}; else if(row.a!=null) a.value = row.a;
+      fit(put(ws,"H"+rn,row.m,{name:GO,size:fz(13)},{horizontal:"left",indent:1}),22);
+      if(row.head) for(let col=2;col<=8;col++) ws.getCell(rn,col).fill = fill("FFF5F5F5");
+    }
+    put(ws,"B"+rT,totalLabel||"",{name:GO,size:fz(15),bold:true},{horizontal:"left",indent:2});
+    const tg = put(ws,"G"+rT,null,{name:AR,size:fz(21),bold:true},{horizontal:"right",indent:1},MONEY);
+    for(let col=2;col<=8;col++) ws.getCell(rT,col).fill = fill("FFF5F5F5");
+    ws.mergeCells(`B${rF}:C${rF}`); put(ws,"B"+rF,"※金額は税抜です。",{name:GO,size:fz(12)},{horizontal:"left"});
+    if(foot){ ws.mergeCells(`E${rF}:H${rF}`); put(ws,"E"+rF,foot,{name:GO,size:fz(13)},{horizontal:"right"}); }
+    for(let r=4;r<=rT;r++) for(let col=2;col<=8;col++){
+      const x = ws.getCell(r,col);
+      x.border = {left: col===2?mid:line, right: col===8?mid:line,
+        top: r===4?mid:(r===r0?blk:(r===rT?mid:line)), bottom: r===4?blk:(r===rT?mid:(r===rT-1?mid:line))};
+      if(!x.font) x.font = {name:GO,size:fz(15)};
+    }
+    setup(ws,`A1:I${rF+1}`);
+    return {ws, r0, rT, tg};
+  }
+
+  /* 内訳明細書（工事ごとの合計） */
+  const sumRows = c.cats.map(k=>({top:true, n:`${k.letter}.・${k.name}`, k:k.note, q:1, a:k.total}));
+  let code = 65 + c.cats.length;
+  if(c.overhead) sumRows.push({top:true, n:`${String.fromCharCode(code++)}.諸経費（法定福利費共）`, u:"式", q:1, a:c.overhead});
+  if(c.discount) sumRows.push({top:true, n:`${String.fromCharCode(code++)}.端数調整お値引き`, u:c.overhead?"〃":"式", q:1, a:c.discount});
+  const sum = tableSheet("内訳明細書", sumRows, "", "【合　計】");
+  sum.tg.value = {formula:`SUM(G${sum.r0}:G${sum.rT-1})`, result:c.total};
+  amt.value = {formula:`'${sum.ws.name}'!G${sum.rT}`, result:c.total};
+
+  /* 工事ごとの明細（16行ごとにシートを分け、途中のシートは小計、最後のシートに合計） */
+  c.cats.forEach((k,ci)=>{
+    let prevSet = false;
+    const rows = [{head:true, n:`${k.letter}.・${k.name}`}, ...k.items.map(it=>{
+      const set = it.u === "式", r = {n:it.n, k:it.k, u:set&&prevSet?"〃":it.u, m:it.m};
+      prevSet = set;
+      if(it.q!=="") r.q = num(it.q);
+      if(it.p!==""){ r.p = num(it.p); r.hideP = set; r.a = amount(it); r.formula = rn => `ROUND(E${rn}*F${rn},0)`; }
+      return r;
+    })];
+    const parts = [];
+    for(let i=0;i<rows.length;i+=ROWS){
+      const last = i+ROWS >= rows.length, title = `${k.letter}.${k.name}`+(rows.length>ROWS?`(${i/ROWS+1})`:"");
+      const p = tableSheet(title, rows.slice(i,i+ROWS), `${k.letter}.・${k.name}`+(last?"":"　（次頁へ続く）"), last?"【合　計】":"【小　計】");
+      if(!last) p.tg.value = {formula:`SUM(G${p.r0}:G${p.rT-1})`, result:rows.slice(i,i+ROWS).reduce((n,r)=>n+(r.a||0),0)};
+      parts.push(p);
+    }
+    const lastP = parts[parts.length-1];
+    lastP.tg.value = {formula:"SUM("+parts.map(p=>`'${p.ws.name}'!G${p.r0}:G${p.rT-1}`).join(",")+")", result:k.total};
+    sum.ws.getCell(`G${sum.r0+ci}`).value = {formula:`'${lastP.ws.name}'!G${lastP.rT}`, result:k.total};
+  });
+  return wb;
 }
 
 /* ---- 操作 ---- */
