@@ -12,7 +12,7 @@
 <meta name="robots" content="noindex">
 <script>
 (function(){
-  var V = "5bbea40a7899";
+  var V = "86457a0e94f1";
   function check(){
     fetch(location.pathname + "?t=" + Date.now(), {cache:"no-store"}).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
       var m = t.match(/var V = "([0-9a-f]{12})"/);
@@ -1139,91 +1139,236 @@ function matPages(e){
   if(out.length > 1){ const g1 = out[0].getContext("2d"); g1.save(); g1.setTransform(SC,0,0,SC,0,0); g1.fillStyle="#666"; text(g1,"1 ページ",PW/2,PH-36,{size:10,font:NUM,align:"center"}); g1.restore(); }
   return out;
 }
-/* 材料発注書のExcel（発注書の雛形。A4縦・メイリオ） */
+/* 材料発注書のExcel: アプリのPDF(matPages、A4縦 794×1123、発注書の雛形)と同じ配置 */
 async function saveMatXlsx(){
-  const e = cur, c = calc(e), items = e.items.filter(it => !isBlank(it)), wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet("材料発注書",{pageSetup:{paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:.5,right:.5,top:.6,bottom:.6,header:.3,footer:.3}},views:[{showGridLines:false}]});
-  ws.columns = [{width:5},{width:26},{width:20},{width:7},{width:6},{width:10},{width:12},{width:14}];
-  const F = (size,bold,color) => ({name:"メイリオ",size:size||10,bold:!!bold,color:{argb:"FF"+(color||"222222")}});
-  const thin = {style:"thin",color:{argb:"FF8B9AB3"}}, navy = {style:"medium",color:{argb:"FF1F3359"}};
-  const put = (r,col,v,o={}) => { const cl = ws.getCell(r,col); cl.value = v; cl.font = F(o.size,o.bold,o.color); cl.alignment = o.al ? {horizontal:o.al,vertical:"middle"} : {vertical:"middle"}; if(o.fmt) cl.numFmt = o.fmt; return cl; };
-  const under = (r,c1,c2,b) => { for(let i=c1;i<=c2;i++) ws.getCell(r,i).border = {...(ws.getCell(r,i).border||{}), bottom:b}; };
-  put(1,1,"発　注　書",{size:20,bold:true,color:"1F3359"}); put(1,6,"発注日",{size:9,color:"444444",al:"right"});
-  ws.mergeCells(1,7,1,8); put(1,7,e.date ? jdate(e.date) : "　　年　　月　　日",{size:10,al:"right"});
-  under(1,1,8,navy); ws.getRow(1).height = 34;
-  ws.mergeCells(2,6,2,8); put(2,6,"発注No.　"+(e.orderNo||""),{size:9,color:"444444",al:"right"});
-  ws.mergeCells(3,1,3,4); put(3,1,String(e.client||"").replace(/\s*(御中|様|殿)$/,"")+"　御中",{size:13});
-  under(3,1,4,{style:"thin",color:{argb:"FF222222"}}); ws.getRow(3).height = 24;
-  put(4,1,"下記のとおり発注いたします。",{size:9,color:"444444"});
-  [[COMPANY.name,12,true,"1F3359"],[COMPANY.zip,9],[COMPANY.addr,9],[COMPANY.tel+"　"+COMPANY.fax,9],[e.staff?"担当　"+e.staff:"",9]]
-    .forEach(([v,sz,b,col],i) => { ws.mergeCells(3+i,6,3+i,8); put(3+i,6,v,{size:sz,bold:b,color:col||"333333"}); });
-  let r = 9;
-  [["件名",e.title],["納品場所",e.place],["現場連絡先",e.contact],["納品希望日",e.period],["支払条件",e.payment]].forEach(([k,v]) => {
-    ws.mergeCells(r,1,r,2); put(r,1,k,{size:9,color:"444444"}); ws.mergeCells(r,3,r,8); put(r,3,v||"",{size:10.5});
-    under(r,1,8,thin); ws.getRow(r).height = 20; r++;
-  });
-  r++;
-  ws.mergeCells(r,1,r,2); put(r,1,"合計金額（税込）",{size:10,bold:true,color:"1F3359"});
-  ws.mergeCells(r,3,r,4); const tot = put(r,3,null,{size:16,bold:true,al:"right",fmt:'"¥ "#,##0'});
-  under(r,1,4,navy); ws.getRow(r).height = 28;
-  r += 2;
-  const hr = r;
-  ["No","品　名","規格・寸法","数量","単位","単価","金額","備考"].forEach((h,i) => {
-    const cl = put(hr,i+1,h,{size:9.5,bold:true,color:"1F3359",al:"center"});
-    cl.fill = {type:"pattern",pattern:"solid",fgColor:{argb:"FFDFE6F2"}}; cl.border = {top:navy,bottom:thin,left:thin,right:thin};
-  });
-  const n = Math.max(15, items.length), first = hr+1;
-  for(let i=0;i<n;i++){
-    const rr = first+i, it = items[i] || {}, q = it.q===""||it.q==null ? null : num(it.q), p = it.p===""||it.p==null ? null : num(it.p);
-    put(rr,1,i+1,{size:9,al:"center"}); put(rr,2,it.n||"",{size:10}); put(rr,3,it.k||"",{size:9});
-    put(rr,4,q,{size:10,al:"right",fmt:"#,##0.##"}); put(rr,5,it.u||"",{size:9,al:"center"}); put(rr,6,p,{size:10,al:"right",fmt:"#,##0"});
-    const g = ws.getCell(rr,7); g.value = q!=null && p!=null ? {formula:"D"+rr+"*F"+rr,result:amount(it)} : null;
-    g.font = F(10); g.numFmt = "#,##0"; g.alignment = {horizontal:"right",vertical:"middle"};
-    put(rr,8,it.m||"",{size:8.5});
-    for(let j=1;j<=8;j++) ws.getCell(rr,j).border = {top:thin,bottom:i===n-1?navy:thin,left:thin,right:thin};
-    ws.getRow(rr).height = 21;
-  }
-  const last = first+n-1; r = last+1;
-  [["小計",{formula:"SUM(G"+first+":G"+last+")",result:c.total}],["消費税（10%）",{formula:"ROUNDDOWN(G"+r+"*0.1,0)",result:c.tax}],["合計",{formula:"G"+r+"+G"+(r+1),result:c.total+c.tax}]].forEach(([k,v],i) => {
-    const rr = r+i, end = i===2; ws.mergeCells(rr,5,rr,6);
-    put(rr,5,k,{size:9.5,bold:end,color:end?"1F3359":"333333"});
-    const g = ws.getCell(rr,7); g.value = v; g.font = F(end?11:10,end); g.numFmt = "#,##0"; g.alignment = {horizontal:"right",vertical:"middle"};
-    under(rr,5,7,end?navy:thin);
-  });
-  tot.value = {formula:"G"+(r+2),result:c.total+c.tax};
-  r += 4;
-  put(r,1,"備考",{size:9.5,bold:true,color:"1F3359"}); r++;
-  ws.mergeCells(r,1,r+3,8); const nb = put(r,1,e.note||"",{size:10}); nb.alignment = {vertical:"top",wrapText:true};
-  for(let i=r;i<=r+3;i++) for(let j=1;j<=8;j++){
-    const b = {}; if(i===r) b.top = thin; if(i===r+3) b.bottom = thin; if(j===1) b.left = thin; if(j===8) b.right = thin; ws.getCell(i,j).border = b;
-  }
-  ws.pageSetup.printArea = "A1:H"+(r+3);
+  const wb = await buildMatXlsx(cur);
   const buf = await wb.xlsx.writeBuffer();
   await saveFile(fileName("xlsx"), new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
 }
+async function buildMatXlsx(e){
+  const c = calc(e), items = e.items.filter(it => !isBlank(it)), wb = new ExcelJS.Workbook();
+  const GO = "メイリオ", AR = "Arial";
+  const pt = px => Math.round(px*0.75*4)/4, fz = px => Math.round(px*0.75*1.1*2)/2, cw = px => Math.max(0.5,(px-5)/7);
+  const col = h => ({argb:"FF"+h});
+  const F = (px,bold,hex,name) => ({name:name||GO,size:fz(px),bold:!!bold,color:col(hex||"222222")});
+  const navyM = {style:"medium",color:col("1F3359")}, navyT = {style:"thin",color:col("1F3359")}, rule = {style:"thin",color:col("8B9AB3")}, blk = {style:"thin",color:col("222222")};
+  const ws = wb.addWorksheet("材料発注書");
+  ws.views = [{showGridLines:false}];
+  /* 列(PDFのx): 0,64,94,150,274,416,464,500,560,630,730,794  表: No=B 品名=C:D 規格=E 数量=F 単位=G 単価=H 金額=I 備考=J */
+  ws.columns = [64,30,56,124,142,48,36,60,70,100,64].map(p=>({width:cw(p)}));
+  const H = (r,px) => { ws.getRow(r).height = pt(px); };
+  const put = (addr, v, font, align, fmt) => { const x = ws.getCell(addr); if(v!=null && v!=="") x.value = v; if(font) x.font = font; x.alignment = {vertical:"middle", shrinkToFit:true, ...(align||{})}; if(fmt) x.numFmt = fmt; return x; };
+  const under = (r, cols, b) => cols.split("").forEach(k=>{ const x = ws.getCell(k+r); x.border = {...(x.border||{}), bottom:b}; });
+  const qfmt = v => { const d = (String(num(v)).split(".")[1]||"").length; return d ? "#,##0."+"0".repeat(Math.min(d,2)) : "#,##0"; };
+  const staff = e.staff || "";
+  [40,50,22,31,25,18,20,21].forEach((p,i)=>H(i+1,p));
+  ws.mergeCells("B2:E2"); put("B2","発　注　書",F(26,true,"1F3359"),{horizontal:"left"});
+  put("H2","発注日",F(10.5,false,"444444"),{horizontal:"right"});
+  ws.mergeCells("I2:J2"); put("I2",e.date ? jdate(e.date) : "　　年　　月　　日",F(11.5,false,"444444"),{horizontal:"right"});
+  under(2,"BCDEFGHIJ",navyM);
+  ws.mergeCells("H3:J3"); put("H3","発注No.　"+(e.orderNo||""),F(10.5,false,"444444"),{horizontal:"right"});
+  ws.mergeCells("B4:D4"); put("B4",String(e.client||"").replace(/\s*(御中|様|殿)$/,""),F(17),{horizontal:"left",indent:1});
+  put("E4","御中",F(13),{horizontal:"right"});
+  under(4,"BCDE",blk);
+  ws.mergeCells("B5:E5"); put("B5","下記のとおり発注いたします。",F(10.5,false,"444444"),{horizontal:"left"});
+  /* 会社（ロゴは画面と同じ2しずく） */
+  ws.mergeCells("G4:J4"); put("G4",COMPANY.name,F(15,true,"1F3359"),{horizontal:"left"});
+  [COMPANY.zip, COMPANY.addr, COMPANY.tel.replace(/\./,"　").replace("TEL　","TEL ")+"　"+COMPANY.fax.replace(/\./," "), staff ? "担当　"+staff : ""]
+    .forEach((t,i)=>{ const r = 5+i; ws.mergeCells(`G${r}:J${r}`); put("G"+r,t,F(10.5,false,"333333"),{horizontal:"left"}); });
+  try {
+    const lc = document.createElement("canvas"); lc.width = 120; lc.height = 160; drawLogo(lc.getContext("2d"),0,0,160);
+    const id = wb.addImage({base64:lc.toDataURL("image/png"), extension:"png"});
+    ws.addImage(id, {tl:{col:5.6, row:3.05}, ext:{width:26, height:34}});
+  } catch {}
+  /* 件名など */
+  const info = [["件名",e.title],["納品場所",e.place],["現場連絡先",e.contact],["納品希望日",e.period],["支払条件",e.payment]];
+  info.forEach(([k,v],i)=>{ const r = 9+i; H(r,26);
+    ws.mergeCells(`B${r}:C${r}`); put("B"+r,k,F(10,false,"444444"),{horizontal:"left"});
+    ws.mergeCells(`D${r}:J${r}`); put("D"+r,v||"",F(12.5),{horizontal:"left"});
+    under(r,"BCDEFGHIJ",rule); });
+  H(14,9); H(15,38); H(16,20);
+  ws.mergeCells("B15:D15"); put("B15","合計金額（税込）",F(11,true,"1F3359"),{horizontal:"left"});
+  const tot = put("E15",null,F(21,true,"222222",AR),{horizontal:"right"},'"¥ "#,##0');
+  under(15,"BCDE",navyM);
+  /* 明細 */
+  const hr = 17, n = Math.max(15, items.length), first = hr+1, last = first+n-1;
+  H(hr,26);
+  const heads = [["B","No"],["C","品　名"],["E","規格・寸法"],["F","数量"],["G","単位"],["H","単価"],["I","金額"],["J","備考"]];
+  const starts = ["B","C","E","F","G","H","I","J"];
+  const rowCells = r => { ws.mergeCells(`C${r}:D${r}`); };
+  rowCells(hr);
+  heads.forEach(([k,t])=>{ put(k+hr,t,F(11,true,"1F3359"),{horizontal:"center"}); });
+  "BCDEFGHIJ".split("").forEach(k=>{ ws.getCell(k+hr).fill = {type:"pattern",pattern:"solid",fgColor:col("DFE6F2")}; });
+  for(let i=0;i<n;i++){
+    const r = first+i, it = items[i] || {}; H(r,29); rowCells(r);
+    const q = it.q===""||it.q==null ? null : num(it.q), p = it.p===""||it.p==null ? null : num(it.p);
+    put("B"+r,i+1,F(11,false,"222222",AR),{horizontal:"center"});
+    put("C"+r,it.n||"",F(12),{horizontal:"left",indent:1});
+    put("E"+r,it.k||"",F(11),{horizontal:"left",indent:1});
+    put("F"+r,q,F(12,false,"222222",AR),{horizontal:"right"},q==null?undefined:qfmt(q));
+    put("G"+r,it.u||"",F(11),{horizontal:"center"});
+    put("H"+r,p,F(12,false,"222222",AR),{horizontal:"right"},"#,##0");
+    const a = put("I"+r,null,F(12,false,"222222",AR),{horizontal:"right"},"#,##0");
+    if(q!=null && p!=null) a.value = {formula:`ROUND(F${r}*H${r},0)`, result:amount(it)};
+    put("J"+r,it.m||"",F(10.5),{horizontal:"left",indent:1});
+  }
+  /* 表の線（結合したマスは左上のマスだけに付ける） */
+  for(let r=hr;r<=last;r++) starts.forEach((k,i)=>{
+    ws.getCell(k+r).border = {left: i===0 ? navyT : rule, right: i===starts.length-1 ? navyT : rule,
+      top: r===hr ? navyT : rule, bottom: r===last ? navyM : rule};
+  });
+  /* 小計・消費税・合計（単位〜金額の列の下） */
+  let r = last+1; H(r,3);
+  const lines = [["小計",{formula:`SUM(I${first}:I${last})`,result:c.total}],["消費税（10%）",null],["合計",null]];
+  lines.forEach(([k,v],i)=>{
+    const rr = r+1+i, end = i===2; H(rr,22);
+    ws.mergeCells(`G${rr}:H${rr}`); put("G"+rr,k,F(11,end,end?"1F3359":"333333"),{horizontal:"left",indent:1});
+    const x = put("I"+rr,null,F(end?13:12,end,"222222",AR),{horizontal:"right"},"#,##0");
+    x.value = i===0 ? v : i===1 ? {formula:`ROUNDDOWN(I${rr-1}*0.1,0)`,result:c.tax} : {formula:`I${rr-2}+I${rr-1}`,result:c.total+c.tax};
+    under(rr,"GHI",end?navyM:rule);
+  });
+  tot.value = {formula:`I${r+3}`, result:c.total+c.tax};
+  /* 備考 */
+  r = r+4; H(r,24);
+  const lab = r+1; H(lab,22); put("B"+lab,"備考",F(10.5,true,"1F3359"),{horizontal:"left",shrinkToFit:false});
+  const b0 = lab+1, b1 = lab+3; [30,30,30].forEach((p,i)=>H(b0+i,p));
+  ws.mergeCells(`B${b0}:J${b1}`);
+  const nb = put("B"+b0,e.note||"",F(11.5),{horizontal:"left",vertical:"top",wrapText:true,shrinkToFit:false,indent:1});
+  nb.border = {top:rule,left:rule,right:rule,bottom:rule};
+  H(b1+1,40);
+  ws.pageSetup = {paperSize:9, orientation:"portrait", fitToPage:true, fitToWidth:1, fitToHeight:items.length>15?0:1, horizontalCentered:true,
+    margins:{left:0.1,right:0.1,top:0.1,bottom:0.1,header:0,footer:0}, printArea:`A1:K${b1+1}`, printTitlesRow: items.length>15 ? `${hr}:${hr}` : undefined};
+  return wb;
+}
 async function saveBillXlsx(){
   if(kindOf(cur)==="mat") return saveMatXlsx();
-  const e = cur, po = isOrder(kindOf(e)), mat = kindOf(e)==="mat", {c, rows} = billRows(e), wb = new ExcelJS.Workbook();
-  const ws = wb.addWorksheet(KINDS[kindOf(e)].doc,{pageSetup:{paperSize:9,orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0}});
-  ws.columns = [{width:34},{width:30},{width:7},{width:11},{width:12},{width:15},{width:18}];
-  const add = (v,size,bold) => { const r = ws.addRow(v); r.font = {name:"ＭＳ 明朝",size:size||11,bold:!!bold}; return r; };
-  add([mat?"材料発注書":po?"発 注 書":"請 求 書","","","","",jdate(e.date)],20,true);
-  add([toName(e.client),"","",COMPANY.name],15,true);
-  add([po?"下記の通り発注いたします。":"下記の通りご請求申し上げます。","","",COMPANY.zip+" "+COMPANY.addr]);
-  add([(po?"税込発注金額":"税込請求金額")+"　￥"+yen(c.total+c.tax)+".-","","",COMPANY.tel+"　"+COMPANY.fax],15,true);
-  add([`合計金額：¥${yen(c.total)}　消費税額10%：¥${yen(c.tax)}`,"","",BANK.no]);
-  add(["工事件名："+(e.title||""),"","",po?"":"お振込先　"+BANK.name]);
-  add([po?(mat?"納品場所：":"工事場所：")+(e.place||""):"","","",po?"":BANK.holder]);
-  if(po){ add([(mat?"納品希望日：":"工期・納期：")+(e.period||"")]); add(["支払条件："+(e.payment||"")]); }
-  const box = r => { for(let i=1;i<=7;i++) r.getCell(i).border = {top:{style:"thin"},bottom:{style:"thin"},left:{style:"thin"},right:{style:"thin"}}; };
-  box(add(["名称","規格","単位","数量","単価","金額","備考"],11,true));
-  const toNum = v => v===""||v==null ? null : num(v);
-  const first = ws.rowCount+1;
-  rows.forEach(x => { const r = add([x.n,x.k||"",x.u||"",toNum(x.q),toNum(x.p),toNum(x.a),x.m||""],11,x.head); box(r); r.getCell(4).numFmt="#,##0.##"; r.getCell(5).numFmt=r.getCell(6).numFmt="#,##0;-#,##0"; });
-  const t = add(["【合　計】"],11,true); box(t); t.getCell(6).numFmt="#,##0";
-  t.getCell(6).value = rows.length ? {formula:`SUM(F${first}:F${t.number-1})`,result:c.total} : 0;
+  const wb = await buildBillXlsx(cur);
   const buf = await wb.xlsx.writeBuffer();
   await saveFile(fileName("xlsx"), new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
+}
+/* 請求書・発注書のExcel: アプリのPDF(billPages、A4横 1123×794)と同じ配置。1ページ=1シート */
+async function buildBillXlsx(e){
+  const po = isOrder(kindOf(e)), {c, rows} = billRows(e), wb = new ExcelJS.Workbook();
+  const MIN = "ＭＳ 明朝", GO = "メイリオ", AR = "Arial";
+  const pt = px => Math.round(px*0.75*4)/4, fz = px => Math.round(px*0.75*1.1*2)/2, cw = px => Math.max(0.5,(px-5)/7);
+  const fill = argb => ({type:"pattern",pattern:"solid",fgColor:{argb}});
+  const line = {style:"thin",color:{argb:"FF777777"}}, blk = {style:"thin"}, mid = {style:"medium"}, hair = {style:"thin",color:{argb:"FF999999"}};
+  const MONEY = "#,##0;-#,##0";
+  const qfmt = v => { const d = (String(num(v)).split(".")[1]||"").length; return d ? "#,##0."+"0".repeat(Math.min(d,2)) : "#,##0"; };
+  const put = (ws, addr, v, font, align, fmt) => { const x = ws.getCell(addr); if(v!=null && v!=="") x.value = v; if(font) x.font = font; x.alignment = {vertical:"middle", shrinkToFit:true, ...(align||{})}; if(fmt) x.numFmt = fmt; return x; };
+  const edge = (x, side, st) => { x.border = {...(x.border||{}), [side]:st}; };
+  const tw = v => [...String(v??"")].reduce((n,ch)=>n+(ch.charCodeAt(0)>255?2:1),0);
+  const fit = (x, units) => { if(tw(x.value) > units){ x.alignment = {...x.alignment, shrinkToFit:false, wrapText:true}; x.font = {...x.font, size:8}; } };
+  const docName = KINDS[kindOf(e)].doc, title = po ? "発 注 書" : "請 求 書";
+  /* 列(PDFのx): 0,40,130,310,446,535,590,675,790,925,987,1035,1083,1123
+     表の列: 名称=B:C 規格=D:E 単位=F 数量=G 単価=H 金額=I 備考=J:L */
+  const COLPX = [40,90,180,136,89,55,85,115,135,62,48,48,40];
+  const newSheet = name => { const ws = wb.addWorksheet(name); ws.columns = COLPX.map(p=>({width:cw(p)})); ws.views = [{showGridLines:false}]; return ws; };
+  const setup = (ws, last) => { ws.pageSetup = {paperSize:9, orientation:"landscape", fitToPage:true, fitToWidth:1, fitToHeight:1, horizontalCentered:true, verticalCentered:true,
+    margins:{left:0.1,right:0.1,top:0.1,bottom:0.1,header:0,footer:0}, printArea:`A1:M${last}`}; };
+  const heights = (ws, from, px) => px.forEach((p,i)=>{ ws.getRow(from+i).height = pt(p); });
+  const amountCells = [];
+  /* 表: 見出し1行+count行(+合計行) */
+  function table(ws, r, count, part, withTotal){
+    heights(ws, r, [32, ...Array(count).fill(32), ...(withTotal?[32]:[])]);
+    const H = ["名称","規格","単位","数量","単価","金額","備考"], at = [["B","C"],["D","E"],["F"],["G"],["H"],["I"],["J","L"]];
+    const cellOf = (i,row) => { const a = at[i]; if(a.length>1) ws.mergeCells(`${a[0]}${row}:${a[1]}${row}`); return ws.getCell(a[0]+row); };
+    H.forEach((h,i)=>{ const x = cellOf(i,r); x.value = h; x.font = {name:GO,size:fz(14),bold:true}; x.alignment = {horizontal:"center",vertical:"middle"}; });
+    for(let col=2;col<=12;col++) ws.getCell(r,col).fill = fill("FFE6E6E6");
+    const r0 = r+1;
+    for(let i=0;i<count;i++){
+      const rn = r0+i, x = part[i] || {}, txt = {name:GO,size:fz(15),bold:!!x.head}, n = {name:AR,size:fz(16)};
+      const cn = cellOf(0,rn); if(x.n) cn.value = x.n; cn.font = txt; cn.alignment = {horizontal:"left",vertical:"middle",indent:1,shrinkToFit:true};
+      const ck = cellOf(1,rn); if(x.k) ck.value = x.k; ck.font = {name:GO,size:fz(13)}; ck.alignment = {horizontal:"left",vertical:"middle",indent:1,shrinkToFit:true};
+      const cu = cellOf(2,rn); if(x.u) cu.value = x.u; cu.font = {name:GO,size:fz(15)}; cu.alignment = {horizontal:"center",vertical:"middle",shrinkToFit:true};
+      const cq = cellOf(3,rn); if(x.q!=null && x.q!==""){ cq.value = num(x.q); cq.numFmt = qfmt(x.q); } cq.font = n; cq.alignment = {horizontal:"right",vertical:"middle",indent:1};
+      const cp = cellOf(4,rn); if(x.p!=null && x.p!==""){ cp.value = num(x.p); cp.numFmt = MONEY; } cp.font = n; cp.alignment = {horizontal:"right",vertical:"middle",indent:1};
+      const ca = cellOf(5,rn); ca.font = n; ca.numFmt = MONEY; ca.alignment = {horizontal:"right",vertical:"middle",indent:1};
+      if(x.a!=null && x.a!==""){ ca.value = (x.p!=null && x.p!=="") ? {formula:`ROUND(G${rn}*H${rn},0)`, result:num(x.a)} : num(x.a); }
+      const cm = cellOf(6,rn); if(x.m) cm.value = x.m; cm.font = {name:GO,size:fz(13)}; cm.alignment = {horizontal:"left",vertical:"middle",indent:1,shrinkToFit:true};
+    }
+    amountCells.push(`'${ws.name}'!I${r0}:I${r0+count-1}`);
+    const rL = r0+count-1;
+    let rT = null;
+    if(withTotal){
+      rT = rL+1; cellOf(0,rT); cellOf(1,rT); cellOf(6,rT);
+      put(ws,"B"+rT,"【合　計】",{name:GO,size:fz(15),bold:true},{horizontal:"left",indent:1});
+      const t = put(ws,"I"+rT,null,{name:AR,size:fz(19),bold:true},{horizontal:"right",indent:1},MONEY);
+      t.value = {formula:`SUM(${amountCells.join(",")})`, result:c.total};
+    }
+    /* 結合したマスは左上のマスの線が全体に効くので、列の左上のマスだけに線を付ける */
+    const end = rT || rL, starts = [2,4,6,7,8,9,10];
+    for(let rr=r; rr<=end; rr++) starts.forEach((col,i)=>{
+      const b = {left: i===0 ? mid : line, right: i===starts.length-1 ? mid : line,
+        top: rr===r ? mid : (rr===r0 ? blk : (rT && rr===rT ? mid : line)), bottom: rr===end ? mid : (rr===r ? blk : (rT && rr===rT-1 ? mid : line))};
+      ws.getCell(rr,col).border = b;
+    });
+    return end;
+  }
+
+  /* ---- 1ページ目 ---- */
+  const ws = newSheet(docName);
+  const FIRST = 12, NEXT = 20, count = po ? FIRST-1 : FIRST;
+  heights(ws, 1, [34, 18, 28, 16, 24, 28, 24, 48, 30]);
+  if(e.orderNo) put(ws,"B2",(po?"発注No. ":"注文No. ")+e.orderNo,{name:GO,size:fz(13)},{horizontal:"left"});
+  ws.mergeCells("E2:G3"); put(ws,"E2",title,{name:MIN,size:fz(30)},{horizontal:"center"});
+  ["E","F","G"].forEach(k=>{ edge(ws.getCell(k+"2"),"top",blk); edge(ws.getCell(k+"3"),"bottom",blk); });
+  edge(ws.getCell("E2"),"left",blk); edge(ws.getCell("E3"),"left",blk); edge(ws.getCell("G2"),"right",blk); edge(ws.getCell("G3"),"right",blk);
+  ws.mergeCells("J2:L2"); put(ws,"J2","Page. 1",{name:AR,size:fz(11)},{horizontal:"right"});
+  ws.mergeCells("I3:L3"); put(ws,"I3",jdate(e.date),{name:GO,size:fz(14)},{horizontal:"right"});
+  ws.mergeCells("B5:F6"); put(ws,"B5",toName(e.client),{name:MIN,size:fz(24)},{horizontal:"left",vertical:"bottom"});
+  ["B","C","D","E","F"].forEach(k=>edge(ws.getCell(k+"6"),"bottom",blk));
+  ws.mergeCells("B7:F7"); put(ws,"B7",po?"下記の通り発注いたします。":"下記の通りご請求申し上げます。",{name:GO,size:fz(13)},{horizontal:"left"});
+  ws.mergeCells("B8:C8"); put(ws,"B8",po?"税込発注金額":"税込請求金額",{name:GO,size:fz(17),bold:true},{horizontal:"left"});
+  ws.mergeCells("D8:F8"); put(ws,"D8",c.total+c.tax,{name:AR,size:fz(32),bold:true},{horizontal:"right"},'"¥"#,##0".-"');
+  ["B","C","D","E","F"].forEach(k=>edge(ws.getCell(k+"8"),"bottom",mid));
+  ws.mergeCells("B9:F9"); put(ws,"B9",`税抜金額 ¥${yen(c.total)}　　消費税（10%） ¥${yen(c.tax)}`,{name:GO,size:fz(14)},{horizontal:"right"});
+  /* 右: 会社（PDFと同じ行に1行ずつ） */
+  [["内外装工事・リフォーム",13,false],[COMPANY.name,22,true],[COMPANY.zip,13,false],[COMPANY.addr+"\n"+COMPANY.tel+"　"+COMPANY.fax,13,false],[BANK.no,13,false]].forEach(([v,sz,b],i)=>{
+    const rr = 5+i; ws.mergeCells(`H${rr}:L${rr}`); const x = put(ws,"H"+rr,v,{name:GO,size:fz(sz),bold:b},{horizontal:"left"});
+    if(String(v).includes("\n")) x.alignment = {horizontal:"left",vertical:"middle",wrapText:true};
+  });
+  const info = po ? [["工事件名",e.title],["工事場所",e.place],["工期・納期",e.period],["支払条件",e.payment]] : [["工事件名",e.title]];
+  let r;
+  if(po){
+    heights(ws, 10, [18, 20, 20, 20, 20, 16]);
+    info.forEach(([k,v],i)=>{ const rr = 11+i; ws.mergeCells(`C${rr}:F${rr}`);
+      put(ws,"B"+rr,k,{name:GO,size:fz(13)},{horizontal:"left"}); put(ws,"C"+rr,v||"",{name:GO,size:fz(i?13:15),bold:!i},{horizontal:"left"});
+      ["B","C","D","E","F"].forEach(col=>edge(ws.getCell(col+rr),"bottom",hair)); });
+    put(ws,"K10","印",{name:GO,size:fz(11)},{horizontal:"center"}); put(ws,"L10","印",{name:GO,size:fz(11)},{horizontal:"center"});
+    ws.mergeCells("K11:K13"); ws.mergeCells("L11:L13");
+    r = 16;
+  } else {
+    heights(ws, 10, [26, 44, 8]);
+    ws.mergeCells("C11:F11");
+    put(ws,"B11","工事件名",{name:GO,size:fz(14)},{horizontal:"left"}); put(ws,"C11",e.title||"",{name:GO,size:fz(17),bold:true},{horizontal:"left"});
+    ["B","C","D","E","F"].forEach(col=>edge(ws.getCell(col+"11"),"bottom",blk));
+    ws.mergeCells("H10:J12");
+    const bk = ws.getCell("H10");
+    bk.value = {richText:[{font:{name:GO,size:fz(13),bold:true},text:"お振込先\n"},{font:{name:GO,size:fz(14)},text:BANK.name+"\n"+BANK.holder}]};
+    bk.alignment = {horizontal:"left",vertical:"middle",wrapText:true};
+    put(ws,"K10","印",{name:GO,size:fz(11)},{horizontal:"center"}); put(ws,"L10","印",{name:GO,size:fz(11)},{horizontal:"center"});
+    ws.mergeCells("K11:K12"); ws.mergeCells("L11:L12");
+    r = 13;
+  }
+  /* 印欄 */
+  ["K","L"].forEach(k=>{ const top = ws.getCell(k+"10"); top.border = {top:blk,left:blk,right:blk,bottom:blk};
+    ws.getCell(k+"11").border = {left:blk,right:blk,bottom:blk}; });
+  const many = rows.length > count;
+  let end = table(ws, r, count, rows.slice(0,count), !many);
+  setup(ws, end+1); ws.getRow(end+1).height = pt(30);
+
+  /* ---- 2ページ目から（明細） ---- */
+  for(let i=count, pg=2; i<rows.length; i+=NEXT, pg++){
+    const s = newSheet(`${docName}(明細${pg-1})`);
+    heights(s, 1, [26, 40, 14]);
+    s.mergeCells("D2:H2"); put(s,"D2",(po?"発 注 書":"請 求 書")+"（明細）",{name:MIN,size:fz(22),underline:true},{horizontal:"center"});
+    s.mergeCells("J2:L2"); put(s,"J2","Page. "+pg,{name:AR,size:fz(12)},{horizontal:"right",vertical:"bottom"});
+    const last = i+NEXT >= rows.length;
+    const en = table(s, 4, NEXT, rows.slice(i,i+NEXT), last);
+    s.getRow(en+1).height = pt(30); setup(s, en+1);
+  }
+  return wb;
 }
 
 /* ---- 見積から請求書・発注書を作る（打ち直さない） ---- */
